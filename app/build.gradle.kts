@@ -68,6 +68,9 @@ if (signRelease) {
 android {
     namespace = "com.telestash"
     compileSdk = 37
+    // Compose 1.13.1's AAR metadata requires compiling against API 37.1+, and
+    // bare compileSdk = 37 resolves to android-37.0, so pin the minor version.
+    compileSdkMinor = 2
 
     defaultConfig {
         applicationId = "com.telestash"
