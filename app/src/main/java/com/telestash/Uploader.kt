@@ -16,7 +16,6 @@ import com.telestash.util.FileTypes
 import com.telestash.util.JobTracker
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import java.util.concurrent.atomic.AtomicBoolean
@@ -55,12 +54,12 @@ class Uploader(
     private val jobs = JobTracker()
 
     companion object {
-        const val MAX_FAILED_NAMES_IN_TOAST = 3
+        private const val MAX_FAILED_NAMES_IN_TOAST = 3
     }
 
     /** Scans for not-yet-backed-up device media and uploads it. */
     fun uploadPending(auto: Boolean = false) {
-        launchTracked { run(null, auto = auto) }
+        jobs.launchIo(scope) { run(null, auto = auto) }
     }
 
     /**
@@ -72,15 +71,15 @@ class Uploader(
         pending: List<PendingMedia>,
         auto: Boolean = false,
     ) {
-        launchTracked { run(pending, auto = auto) }
+        jobs.launchIo(scope) { run(pending, auto = auto) }
     }
 
     /** Upload manually picked media, optionally into an album topic. */
     fun upload(
         uris: List<Uri>,
         topicId: Long = 0L,
-    ): Job =
-        launchTracked {
+    ) {
+        jobs.launchIo(scope) {
             val picks =
                 uris.mapNotNull { uri ->
                     val name = queryDisplayName(context.contentResolver, uri) ?: return@mapNotNull null
@@ -95,6 +94,7 @@ class Uploader(
             // files, so nothing about the device's not-yet-backed-up media changed.
             run(picks, auto = false, topicId = topicId, updatesPendingCount = false)
         }
+    }
 
     /**
      * One upload pass. [pending] null means "scan the device first". [auto] marks
@@ -217,8 +217,6 @@ class Uploader(
             if (csr.moveToFirst() && !csr.isNull(0)) csr.getLong(0) else 0L
         }
     }
-
-    private fun launchTracked(block: suspend CoroutineScope.() -> Unit): Job = jobs.launchIo(scope, block)
 
     /** Cancels every in-flight upload and clears the single-flight lock. */
     suspend fun cancelAndJoin() {

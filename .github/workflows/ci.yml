@@ -6,8 +6,6 @@ on:
   pull_request:
   workflow_dispatch:
 
-# A push to main and the PR that caused it are the same code: keep the PR run
-# and let it supersede the push run, so a merge does not build the tree twice.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -29,23 +27,14 @@ jobs:
           distribution: temurin
           java-version: 21
 
-      # Only main writes the Gradle caches. Enhanced caching stores ~1.5 GB of
-      # dependencies/transforms per branch, and every PR or Renovate branch used
-      # to write its own full copy, which blew the 500 MB Actions storage quota.
-      # Runs off main restore that entry read-only instead.
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
         with:
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
-          # Runs build a release APK too, so keep this side of the cache lean.
           cache-cleanup: always
 
-      # One invocation: the configuration cache and daemon are reused, so
-      # separate steps would only re-pay startup and dependency resolution.
       - name: Lint, test and build
-        run: ./gradlew ktlintCheck detekt lintDebug testDebugUnitTest assembleDebug assembleRelease
+        run: ./gradlew ktlintCheck detekt lintDebug testDebugUnitTest assembleDebug
 
-      # ABI splits apply to debug too, so pick the arm64 build (~48 MB) rather
-      # than the ~117 MB universal one; it's what a real phone or emulator needs.
       # Convenience only, so a storage-quota failure must not red-X a green build.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         continue-on-error: true

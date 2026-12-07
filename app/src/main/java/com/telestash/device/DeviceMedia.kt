@@ -41,7 +41,7 @@ data class PendingMedia(
  * list. Trashed, pending, dot-hidden and `.nomedia`-guarded media is skipped.
  */
 object DeviceMedia {
-    /** Levels from getExternalFilesDir (…/Android/data/<pkg>/files) up to the volume root. */
+    /** getExternalFilesDir (…/Android/data/<pkg>/files) up to the volume root on API 29. */
     private const val APP_FILES_DIR_DEPTH = 4
 
     /** All external volumes; [primaryOnly] restricts to the one the camera writes to. */
@@ -49,13 +49,6 @@ object DeviceMedia {
         images: Boolean,
         primaryOnly: Boolean = false,
     ): Uri {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
-            return if (images) {
-                MediaStore.Images.Media.EXTERNAL_CONTENT_URI
-            } else {
-                MediaStore.Video.Media.EXTERNAL_CONTENT_URI
-            }
-        }
         val volume = if (primaryOnly) MediaStore.VOLUME_EXTERNAL_PRIMARY else MediaStore.VOLUME_EXTERNAL
         return if (images) {
             MediaStore.Images.Media.getContentUri(volume)
@@ -131,18 +124,12 @@ object DeviceMedia {
         return counts
     }
 
-    /**
-     * MediaStore visibility filter for this Android version. IS_PENDING exists
-     * since API 29, but IS_TRASHED only since API 30 — referencing it earlier
-     * throws IllegalArgumentException, so the levels are kept apart.
-     */
-    private fun visibilitySelection(): String? =
-        when {
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.R ->
-                "${MediaStore.MediaColumns.IS_TRASHED} = 0 AND ${MediaStore.MediaColumns.IS_PENDING} = 0"
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q ->
-                "${MediaStore.MediaColumns.IS_PENDING} = 0"
-            else -> null
+    /** IS_TRASHED only exists on API 30+, so the two levels are kept apart. */
+    private fun visibilitySelection(): String =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            "${MediaStore.MediaColumns.IS_TRASHED} = 0 AND ${MediaStore.MediaColumns.IS_PENDING} = 0"
+        } else {
+            "${MediaStore.MediaColumns.IS_PENDING} = 0"
         }
 
     /** Query one collection, skipping trashed/pending/hidden rows. */
@@ -152,28 +139,15 @@ object DeviceMedia {
         isVideo: Boolean,
         add: (PendingMedia) -> Unit,
     ) {
-        val modern = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
-        val pathColumn =
-            if (modern) MediaStore.MediaColumns.RELATIVE_PATH else MediaStore.MediaColumns.DATA
         val projection =
-            if (modern) {
-                arrayOf(
-                    MediaStore.MediaColumns._ID,
-                    MediaStore.MediaColumns.DISPLAY_NAME,
-                    MediaStore.MediaColumns.BUCKET_DISPLAY_NAME,
-                    MediaStore.MediaColumns.SIZE,
-                    pathColumn,
-                    MediaStore.MediaColumns.VOLUME_NAME,
-                )
-            } else {
-                arrayOf(
-                    MediaStore.MediaColumns._ID,
-                    MediaStore.MediaColumns.DISPLAY_NAME,
-                    MediaStore.MediaColumns.BUCKET_DISPLAY_NAME,
-                    MediaStore.MediaColumns.SIZE,
-                    pathColumn,
-                )
-            }
+            arrayOf(
+                MediaStore.MediaColumns._ID,
+                MediaStore.MediaColumns.DISPLAY_NAME,
+                MediaStore.MediaColumns.BUCKET_DISPLAY_NAME,
+                MediaStore.MediaColumns.SIZE,
+                MediaStore.MediaColumns.RELATIVE_PATH,
+                MediaStore.MediaColumns.VOLUME_NAME,
+            )
         val selection = visibilitySelection()
         // .nomedia verdicts, cached per directory for the whole scan.
         val hiddenDirs = mutableMapOf<String, Boolean>()
@@ -184,13 +158,13 @@ object DeviceMedia {
                 val nameCol = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.DISPLAY_NAME)
                 val bucketCol = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.BUCKET_DISPLAY_NAME)
                 val sizeCol = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.SIZE)
-                val pathCol = cursor.getColumnIndex(pathColumn)
-                val volumeCol = cursor.getColumnIndex(MediaStore.MediaColumns.VOLUME_NAME)
+                val pathCol = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.RELATIVE_PATH)
+                val volumeCol = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.VOLUME_NAME)
                 while (cursor.moveToNext()) {
                     val name = cursor.getString(nameCol)
-                    val path = if (pathCol >= 0) cursor.getString(pathCol).orEmpty() else ""
+                    val path = cursor.getString(pathCol).orEmpty()
                     val bucket = cursor.getString(bucketCol) ?: rootBucketLabel(path)
-                    val volume = if (volumeCol >= 0) cursor.getString(volumeCol) else null
+                    val volume = cursor.getString(volumeCol)
                     if (name != null && isVisibleBucket(bucket, path)) {
                         if (isNoMediaDir(context, path, volume, hiddenDirs)) continue
                         val uri = ContentUris.withAppendedId(collection, cursor.getLong(idCol))
@@ -246,29 +220,19 @@ object DeviceMedia {
         return false
     }
 
-    /**
-     * Ancestor directories of this row, innermost first; empty when the volume
-     * can't be resolved (nothing is then treated as hidden).
-     */
+    /** Ancestor directories of this row, innermost first; empty on other volumes. */
     private fun ancestorDirs(
         context: Context,
         path: String,
         volume: String?,
     ): List<File> {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            if (volume != null && volume != MediaStore.VOLUME_EXTERNAL_PRIMARY) return emptyList()
-            val root = primaryVolumeRoot(context) ?: return emptyList()
-            val segs = path.split('/').filter { it.isNotBlank() }
-            return segs.indices.map { i -> File(root, segs.take(i + 1).joinToString("/")) }
-        }
-        val dir = File(path).parentFile ?: return emptyList()
-        return generateSequence(dir) { it.parentFile }.toList()
+        if (volume != null && volume != MediaStore.VOLUME_EXTERNAL_PRIMARY) return emptyList()
+        val root = primaryVolumeRoot(context) ?: return emptyList()
+        val segs = path.split('/').filter { it.isNotBlank() }
+        return segs.indices.map { i -> File(root, segs.take(i + 1).joinToString("/")) }
     }
 
-    /**
-     * Primary shared-storage root, used to turn a Q+ RELATIVE_PATH into real
-     * directories. Null when unknown, in which case nothing is treated hidden.
-     */
+    /** Primary shared-storage root, used to turn RELATIVE_PATH into real directories. */
     private fun primaryVolumeRoot(context: Context): File? {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             val storage = context.getSystemService(StorageManager::class.java)

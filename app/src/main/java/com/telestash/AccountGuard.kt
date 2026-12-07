@@ -4,17 +4,9 @@ import com.telestash.data.ItemDao
 import com.telestash.data.SettingsRepository
 import com.telestash.td.TgClient
 
-/**
- * Keeps local data tied to one Telegram account: a different or first-seen user
- * clears the gallery, remote index and sync watermarks. Shared by the UI and the
- * background worker; the upload ledger survives so files aren't re-sent.
- */
+/** Keeps the local index tied to one Telegram account. */
 object AccountGuard {
-    /**
-     * Records [TgClient]'s user as owner, clearing data from another/unclaimed account.
-     *
-     * @return the account id and whether a reset happened.
-     */
+    /** Records the current user as owner and clears data from another account. */
     suspend fun ensureOwnedBy(
         client: TgClient,
         settings: SettingsRepository,

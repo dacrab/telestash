@@ -53,7 +53,6 @@ object BackupEngine {
     private const val MAX_STAGED_SUFFIX_LENGTH = 20
     private const val REMOTE_INDEX_PAGE_SIZE = 100
     private const val REMOTE_INDEX_CACHE_MS = 5L * 60 * 1000
-    private const val REMOTE_INDEX_UPSERT_CHUNK = 500
     private const val MAX_REMOTE_CANDIDATES = 64
     private const val REMOTE_VERIFY_BUDGET_BYTES = 512L * 1024 * 1024
     private const val MAX_POSSIBLE_REMOTE_NAMES = 3
@@ -422,12 +421,7 @@ object BackupEngine {
             mutex.withLock {
                 if (isFresh(accountId)) return
                 try {
-                    val result = scan(client, accountId)
-                    if (result.complete) {
-                        dao.replaceRemoteMedia(accountId, result.items)
-                    } else {
-                        result.items.chunked(REMOTE_INDEX_UPSERT_CHUNK).forEach { dao.upsertRemoteMedia(it) }
-                    }
+                    dao.replaceRemoteMedia(accountId, scan(client, accountId))
                     indexedAccountId = accountId
                     indexedAt = System.currentTimeMillis()
                 } catch (e: CancellationException) {
@@ -450,24 +444,18 @@ object BackupEngine {
             indexedAccountId == accountId &&
                 System.currentTimeMillis() - indexedAt < REMOTE_INDEX_CACHE_MS
 
-        /**
-         * Walks Saved Messages newest-first, stopping at a page with nothing new;
-         * reports whether the end was genuine (an incomplete walk isn't authoritative).
-         */
         private suspend fun scan(
             client: TgClient,
             accountId: Long,
-        ): RemoteIndexScan {
+        ): List<RemoteMediaEntity> {
             val items = mutableListOf<RemoteMediaEntity>()
             var fromId = 0L
             while (true) {
                 val fresh = client.history(fromId, REMOTE_INDEX_PAGE_SIZE).newerThan(fromId)
-                if (fresh.isEmpty()) return RemoteIndexScan(items, complete = true)
+                if (fresh.isEmpty()) return items
                 items += fresh.mapNotNull { messageToRemoteMedia(it, accountId) }
                 val nextId = fresh.minOf { it.id }
-                if (nextId <= 0L || (fromId != 0L && nextId >= fromId)) {
-                    return RemoteIndexScan(items, complete = true)
-                }
+                if (nextId <= 0L || (fromId != 0L && nextId >= fromId)) return items
                 fromId = nextId
             }
         }
@@ -476,11 +464,6 @@ object BackupEngine {
         private fun TdApi.Messages.newerThan(fromId: Long): List<TdApi.Message> =
             messages.filter { it.id > 0L && (fromId == 0L || it.id < fromId) }
     }
-
-    private data class RemoteIndexScan(
-        val items: List<RemoteMediaEntity>,
-        val complete: Boolean,
-    )
 
     private suspend fun writeMappedItem(
         dao: ItemDao,

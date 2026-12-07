@@ -46,7 +46,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import org.drinkless.tdlib.TdApi
 
-/** Which Telegram login step the UI should show. */
 sealed interface AuthUi {
     /** No api_id / api_hash stored yet: show the onboarding form. */
     data object NeedCredentials : AuthUi
@@ -70,10 +69,7 @@ sealed interface AuthUi {
     data object Ready : AuthUi
 }
 
-/**
- * Everything the gallery screen renders; one flow keeps the UI consistent.
- * [Immutable] so the shell only recomposes for the fields a reader touches.
- */
+/** Everything the gallery screen renders; one flow keeps the UI consistent. */
 @Immutable
 data class GalleryUi(
     val albums: List<AlbumEntity> = emptyList(),
@@ -179,11 +175,9 @@ class AppViewModel(
     private val _mediaFilter = MutableStateFlow(FILTER_ALL)
     val mediaFilter: StateFlow<Int> = _mediaFilter.asStateFlow()
 
-    /** Bottom-navigation tab: Photos / Albums / Settings. */
     private val _selectedTab = MutableStateFlow(TAB_PHOTOS)
     val selectedTab: StateFlow<Int> = _selectedTab.asStateFlow()
 
-    /** Item counts per album, for the Albums tab "N photos" labels. */
     val albumCounts: Flow<List<TopicStats>> = dao.observeTopicCounts()
 
     /**
@@ -244,7 +238,7 @@ class AppViewModel(
                                     ?: return@insertSeparators null
                             val beforeMonth =
                                 before?.let { Format.monthYear(it.item.date) }
-                            if (afterMonth != beforeMonth) TimelineRow.Month(afterMonth) else null
+                            if (afterMonth != beforeMonth) TimelineRow.Month(afterMonth, after.item.date) else null
                         }
                 }
         }.cachedIn(viewModelScope)
@@ -312,13 +306,15 @@ class AppViewModel(
 
     private suspend fun cancelSessionJobsAndJoin() {
         val jobs = listOfNotNull(authCollectorJob, galleryCollectorJob, sessionJob)
-        cancelSessionJobs()
-        for (job in jobs) job.join()
+        jobs.forEach { it.cancel() }
+        authCollectorJob = null
+        galleryCollectorJob = null
+        sessionJob = null
+        jobs.forEach { it.join() }
     }
 
     /** Room -> UI: album chips. The photo timeline itself pages via galleryPaging. */
     private fun observeGallery() {
-        if (galleryCollectorJob?.isActive == true) return
         galleryCollectorJob =
             viewModelScope.launch {
                 dao.observeAlbums().collect { albums ->
@@ -394,26 +390,30 @@ class AppViewModel(
         apiId: String,
         apiHash: String,
     ) = viewModelScope.launch(Dispatchers.IO) {
-        val id = apiId.trim().toIntOrNull()
-        if (id == null || id <= 0 || apiHash.trim().length < MIN_API_HASH_LENGTH) {
-            _toasts.tryEmit("Invalid credentials")
-            return@launch
-        }
-        settings.setCredentials(id, apiHash.trim())
-        _toasts.tryEmit("Saved. Starting Telegram client...")
+        _authBusy.value = true
+        try {
+            val id = apiId.trim().toIntOrNull()
+            if (id == null || id <= 0 || apiHash.trim().length < MIN_API_HASH_LENGTH) {
+                _toasts.tryEmit("Invalid credentials")
+                return@launch
+            }
+            settings.setCredentials(id, apiHash.trim())
+            _toasts.tryEmit("Credentials saved")
 
-        newMediaWatcher.stop()
-        uploader.cancelAndJoin()
-        client = null
-        cancelSessionJobsAndJoin()
-        TgClient.shutdownAndWait()
-        started = false
-        _authError.value = null
-        _auth.value = AuthUi.Loading
-        start()
+            newMediaWatcher.stop()
+            uploader.cancelAndJoin()
+            client = null
+            cancelSessionJobsAndJoin()
+            TgClient.shutdownAndWait()
+            started = false
+            _authError.value = null
+            _auth.value = AuthUi.Loading
+            start()
+        } finally {
+            _authBusy.value = false
+        }
     }
 
-    /** Step back to the phone field from code/password/registration steps. */
     fun backToAuthStep() {
         _authError.value = null
         when (_auth.value) {
@@ -508,15 +508,12 @@ class AppViewModel(
         ) { msg -> _toasts.tryEmit(msg) }
     }
 
-    fun uploadPending(auto: Boolean = false) = uploader.uploadPending(auto)
-
     /** Upload an already-scanned pending list (from the new-media watcher). */
     fun uploadPendingItems(
         pending: List<PendingMedia>,
         auto: Boolean = false,
     ) = uploader.uploadPendingItems(pending, auto)
 
-    /** Upload manually picked media, optionally into an album topic. */
     fun upload(
         uris: List<Uri>,
         topicId: Long = 0L,
@@ -534,7 +531,6 @@ class AppViewModel(
         GalleryCleanup(
             dao = dao,
             client = { client },
-            accountId = { client?.currentUserId() ?: 0L },
         )
     }
 
@@ -591,11 +587,11 @@ class AppViewModel(
     fun setInstantUpload(enabled: Boolean) =
         viewModelScope.launch(Dispatchers.IO) {
             settings.setInstantUpload(enabled)
-            if (enabled && settings.autoBackup.first()) uploadPending(auto = true)
+            if (enabled && settings.autoBackup.first()) uploader.uploadPending(auto = true)
         }
 
     fun backupNow() {
-        _toasts.tryEmit("Backing up now…")
+        _toasts.tryEmit("Backing up")
         uploader.uploadPending(auto = false)
     }
 

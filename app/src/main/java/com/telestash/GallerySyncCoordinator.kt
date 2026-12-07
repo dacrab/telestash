@@ -34,15 +34,9 @@ internal class GallerySyncCoordinator(
     private val toast: (String) -> Unit,
 ) {
     companion object {
-        /** Messages per TDLib history request. */
-        const val HISTORY_PAGE_SIZE = 100
-
-        /** Initial cloud-history cap; endless scroll fetches past it on demand. */
-        const val SYNC_MAX_ITEMS = 4000
-
-        /** Pages per endless-scroll trigger (300 items). */
-        const val LOAD_MORE_PAGES = 3
-
+        private const val HISTORY_PAGE_SIZE = 100
+        private const val SYNC_MAX_ITEMS = 4000
+        private const val LOAD_MORE_PAGES = 3
         private const val REMOTE_UPSERT_CHUNK = 500
         private const val TOPIC_REQUEST_TIMEOUT_MS = 20_000L
     }
@@ -78,13 +72,9 @@ internal class GallerySyncCoordinator(
         indexRemoteMedia = enabled
     }
 
-    /**
-     * Tracked so an account change or logout cancels it: an uncancelled pass
-     * would keep writing the previous account's rows into the cleared database.
-     */
-    fun syncAll(): Job =
-        launchTracked {
-            if (!syncMutex.tryLock()) return@launchTracked
+    fun syncAll() =
+        trackedJobs.launchIo(scope) {
+            if (!syncMutex.tryLock()) return@launchIo
             try {
                 syncOnce()
             } finally {
@@ -153,7 +143,7 @@ internal class GallerySyncCoordinator(
             )
         }
         topicJob =
-            launchTracked tracked@{
+            trackedJobs.launchIo(scope) tracked@{
                 try {
                     val c = client() ?: return@tracked
                     val page =
@@ -343,7 +333,7 @@ internal class GallerySyncCoordinator(
     private fun loadMoreMain() {
         if (oldestLoaded == Long.MAX_VALUE) return
         gallery.update { it.copy(loadingMore = true) }
-        launchTracked tracked@{
+        trackedJobs.launchIo(scope) tracked@{
             try {
                 val c = client() ?: return@tracked
                 val newestWatermark = settings.lastSyncedNewestId()
@@ -409,7 +399,7 @@ internal class GallerySyncCoordinator(
         val cursor = topicCursors[topicId] ?: return
         if (cursor == Long.MAX_VALUE || !gallery.value.hasMore) return
         gallery.update { it.copy(loadingMore = true) }
-        launchTracked tracked@{
+        trackedJobs.launchIo(scope) tracked@{
             try {
                 val c = client() ?: return@tracked
                 val fromId = cursor
@@ -500,12 +490,6 @@ internal class GallerySyncCoordinator(
     }
 
     private fun isTopicActive(topicId: Long): Boolean = gallery.value.openTopicId == topicId
-
-    /**
-     * Launches sync work on IO and keeps it cancellable via [resetState], so
-     * an account change or logout can't leave a pass writing the old account's rows.
-     */
-    private fun launchTracked(block: suspend CoroutineScope.() -> Unit): Job = trackedJobs.launchIo(scope, block)
 
     /** Drops cursors, cancels in-flight sync work and clears the UI state. */
     fun resetState() {

@@ -22,7 +22,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PhotoAlbum
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -39,7 +38,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.telestash.data.AlbumEntity
 import com.telestash.ui.components.AppLoadingIndicator
-import com.telestash.ui.components.ShapeBackdrop
+import com.telestash.ui.components.IconTile
 import com.telestash.ui.itemCount
 
 /** The Albums tab: tonal cards per topic with live photo counts, or a hint. */
@@ -124,16 +123,15 @@ private fun AlbumCard(
     ) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                ShapeBackdrop(
+                IconTile(
                     modifier = Modifier.size(52.dp),
                     color = palette.content.copy(alpha = 0.14f),
-                    shape = MaterialShapes.Cookie4Sided,
                 ) {
                     Icon(
                         Icons.Filled.PhotoAlbum,
                         contentDescription = null,
                         tint = palette.content,
-                        modifier = Modifier.size(26.dp),
+                        modifier = Modifier.size(20.dp),
                     )
                 }
                 Spacer(Modifier.weight(1f))
@@ -145,14 +143,14 @@ private fun AlbumCard(
                     Text(
                         count?.let(::itemCount) ?: "…",
                         style = MaterialTheme.typography.labelMedium,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
                     )
                 }
             }
             Spacer(Modifier.height(20.dp))
             Text(
                 album.name,
-                style = MaterialTheme.typography.titleLargeEmphasized,
+                style = MaterialTheme.typography.titleLarge,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -200,25 +198,24 @@ private fun EmptyAlbums(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        ShapeBackdrop(
+        IconTile(
             modifier = Modifier.size(104.dp),
             color = MaterialTheme.colorScheme.primaryContainer,
-            shape = MaterialShapes.Clover4Leaf,
         ) {
             Icon(
                 Icons.Filled.PhotoAlbum,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                modifier = Modifier.size(44.dp),
+                modifier = Modifier.size(28.dp),
             )
         }
         Spacer(Modifier.height(20.dp))
         Text(
             "No albums yet",
-            style = MaterialTheme.typography.headlineSmallEmphasized,
+            style = MaterialTheme.typography.headlineSmall,
             modifier = Modifier.semantics { heading() },
         )
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(8.dp))
         Text(
             "Group related photos and videos together.",
             textAlign = TextAlign.Center,

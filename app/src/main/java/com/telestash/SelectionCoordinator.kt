@@ -10,7 +10,6 @@ import com.telestash.td.TgClient
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -28,43 +27,42 @@ internal class SelectionCoordinator(
     private val indexRemote: suspend (List<TdApi.Message>, Long) -> Unit,
     private val toast: (String) -> Unit,
 ) {
-    fun download(item: StashItem): Job = launchIo { downloadItems(listOf(item)) }
+    fun download(item: StashItem) = scope.launch(Dispatchers.IO) { downloadItems(listOf(item)) }
 
-    fun downloadSelected() = launchIo { downloadItems(selectedItems()) }
+    fun downloadSelected() = scope.launch(Dispatchers.IO) { downloadItems(selectedItems()) }
 
-    fun delete(item: StashItem): Job = launchIo { deleteItems(listOf(item)) }
+    fun delete(item: StashItem) = scope.launch(Dispatchers.IO) { deleteItems(listOf(item)) }
 
-    fun deleteSelected() = launchIo { deleteItems(selectedItems()) }
+    fun deleteSelected() = scope.launch(Dispatchers.IO) { deleteItems(selectedItems()) }
 
     fun addSelectedToAlbum(
         albumTopicId: Long,
         newAlbumName: String?,
-    ): Job =
-        scope.launch(Dispatchers.IO) {
-            val c = client() ?: return@launch
-            val selected = gallery.value.selected ?: return@launch
-            if (selected.isEmpty()) return@launch
-            try {
-                val topicId = newAlbumName?.let { c.createAlbumTopic(it) } ?: albumTopicId
-                val moved = c.moveToTopic(selected.toLongArray(), topicId)
-                val accountId = c.currentUserId()
-                dao.deleteByIds(selected.toList())
-                dao.deleteRemoteMediaByMessageIds(accountId, selected.toList())
-                indexRemote(moved, topicId)
-                upsertRemote(moved.mapNotNull { messageToEntity(it, topicId = topicId) })
-                if (newAlbumName != null) {
-                    dao.upsertAlbums(
-                        listOf(AlbumEntity(topicId, newAlbumName, System.currentTimeMillis())),
-                    )
-                }
-                toast("Moved to album")
-                exitSelectionMode()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                toast("Move failed: ${e.message}")
+    ) = scope.launch(Dispatchers.IO) {
+        val c = client() ?: return@launch
+        val selected = gallery.value.selected ?: return@launch
+        if (selected.isEmpty()) return@launch
+        try {
+            val topicId = newAlbumName?.let { c.createAlbumTopic(it) } ?: albumTopicId
+            val moved = c.moveToTopic(selected.toLongArray(), topicId)
+            val accountId = c.currentUserId()
+            dao.deleteByIds(selected.toList())
+            dao.deleteRemoteMediaByMessageIds(accountId, selected.toList())
+            indexRemote(moved, topicId)
+            upsertRemote(moved.mapNotNull { messageToEntity(it, topicId = topicId) })
+            if (newAlbumName != null) {
+                dao.upsertAlbums(
+                    listOf(AlbumEntity(topicId, newAlbumName, System.currentTimeMillis())),
+                )
             }
+            toast("Moved to album")
+            exitSelectionMode()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            toast("Move failed: ${e.message}")
         }
+    }
 
     fun toggleSelect(id: Long) {
         gallery.update { current ->
@@ -98,8 +96,6 @@ internal class SelectionCoordinator(
         if (ids.isEmpty()) return emptyList()
         return dao.itemsByIds(ids.toList()).map { it.toStashItem() }
     }
-
-    private fun launchIo(block: suspend CoroutineScope.() -> Unit): Job = scope.launch(Dispatchers.IO, block = block)
 
     private suspend fun downloadItems(items: List<StashItem>) {
         if (items.isEmpty()) return

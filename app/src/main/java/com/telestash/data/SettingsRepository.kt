@@ -32,11 +32,7 @@ private object Keys {
     val SYNC_OLDEST = longPreferencesKey("sync_oldest_message_id")
     val TELEGRAM_USER_ID = longPreferencesKey("telegram_user_id")
 
-    // v0.3.0 stored these as one comma-separated String. DataStore matches keys by
-    // name and casts unchecked, so the name had to change; the old value is still
-    // read as a fallback because dropping it would mean "back up every folder".
-    val LEGACY_BACKUP_FOLDERS = stringPreferencesKey("backup_folders")
-    val BACKUP_FOLDERS = stringSetPreferencesKey("backup_folders_v2")
+    val BACKUP_FOLDERS = stringSetPreferencesKey("backup_folders")
 }
 
 /** User preferences and the stored Telegram app credentials. */
@@ -71,23 +67,10 @@ class SettingsRepository(
     val chargingOnly: Flow<Boolean> = data.map { it[Keys.CHARGING_ONLY] ?: false }
 
     /** Empty means "every folder", which is the default on a fresh install. */
-    val backupFolders: Flow<Set<String>> =
-        data.map { preferences ->
-            preferences[Keys.BACKUP_FOLDERS]
-                ?: preferences[Keys.LEGACY_BACKUP_FOLDERS]
-                    .orEmpty()
-                    .split(',')
-                    .map(String::trim)
-                    .filter(String::isNotEmpty)
-                    .toSet()
-        }
+    val backupFolders: Flow<Set<String>> = data.map { it[Keys.BACKUP_FOLDERS] ?: emptySet() }
 
     suspend fun setBackupFolders(folders: Set<String>) {
-        store.edit { preferences ->
-            preferences[Keys.BACKUP_FOLDERS] = folders
-            // Scrub the old key so its String type is never read again.
-            preferences.remove(Keys.LEGACY_BACKUP_FOLDERS)
-        }
+        store.edit { it[Keys.BACKUP_FOLDERS] = folders }
     }
 
     val dedupeEnabled: Flow<Boolean> = data.map { it[Keys.DEDUPE] ?: true }

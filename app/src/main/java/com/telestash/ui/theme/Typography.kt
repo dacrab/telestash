@@ -1,80 +1,31 @@
 package com.telestash.ui.theme
 
 import androidx.compose.material3.Typography
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
 private val Default = Typography()
 
-/** Material 3 Expressive type, tuned: emphasized headlines carry the app's
- *  editorial voice, while body copy stays restrained. */
+/** Two weights, a small size scale, and no negative tracking on small text. */
 val AppTypography =
-    Typography(
-        displaySmall =
-            Default.displaySmall.copy(
-                fontWeight = FontWeight.SemiBold,
-                letterSpacing = (-0.5).sp,
-            ),
-        displaySmallEmphasized =
-            Default.displaySmallEmphasized.copy(
-                fontWeight = FontWeight.Bold,
-                letterSpacing = (-0.75).sp,
-            ),
-        headlineMedium =
-            Default.headlineMedium.copy(
-                fontWeight = FontWeight.SemiBold,
-                letterSpacing = (-0.25).sp,
-            ),
-        headlineMediumEmphasized =
-            Default.headlineMediumEmphasized.copy(
-                fontWeight = FontWeight.Bold,
-                letterSpacing = (-0.5).sp,
-            ),
-        headlineSmall =
-            Default.headlineSmall.copy(
-                fontWeight = FontWeight.SemiBold,
-                letterSpacing = (-0.25).sp,
-            ),
-        headlineSmallEmphasized =
-            Default.headlineSmallEmphasized.copy(
-                fontWeight = FontWeight.Bold,
-                letterSpacing = (-0.4).sp,
-            ),
-        titleLarge =
-            Default.titleLarge.copy(
-                fontWeight = FontWeight.SemiBold,
-            ),
-        titleLargeEmphasized =
-            Default.titleLargeEmphasized.copy(
-                fontWeight = FontWeight.Bold,
-                letterSpacing = (-0.2).sp,
-            ),
-        titleMedium =
-            Default.titleMedium.copy(
-                fontWeight = FontWeight.SemiBold,
-            ),
-        titleMediumEmphasized =
-            Default.titleMediumEmphasized.copy(
-                fontWeight = FontWeight.Bold,
-            ),
-        titleSmall =
-            Default.titleSmall.copy(
-                fontWeight = FontWeight.SemiBold,
-            ),
-        titleSmallEmphasized =
-            Default.titleSmallEmphasized.copy(
-                fontWeight = FontWeight.Bold,
-            ),
-        labelLarge =
-            Default.labelLarge.copy(
-                fontWeight = FontWeight.SemiBold,
-            ),
-        labelLargeEmphasized =
-            Default.labelLargeEmphasized.copy(
-                fontWeight = FontWeight.Bold,
-            ),
-        labelMedium =
-            Default.labelMedium.copy(
-                fontWeight = FontWeight.Medium,
-            ),
+    Default.copy(
+        displaySmall = TextStyle(fontSize = 36.sp, lineHeight = 40.sp, fontWeight = FontWeight.Normal),
+        headlineSmall = Default.headlineSmall.copy(fontWeight = FontWeight.Normal, letterSpacing = 0.sp),
+        titleLarge = TextStyle(fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.Medium),
+        titleMedium = TextStyle(fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium),
+        titleSmall = Default.titleSmall.copy(fontWeight = FontWeight.Medium, letterSpacing = 0.sp),
+        bodyMedium = TextStyle(fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Normal),
+        labelLarge = TextStyle(fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium),
+    )
+
+/** Quiet monotabular figures for archive references, counts and dates. */
+val ArchiveMeta =
+    TextStyle(
+        fontFamily = FontFamily.Monospace,
+        fontSize = 12.sp,
+        lineHeight = 16.sp,
+        fontWeight = FontWeight.Normal,
+        fontFeatureSettings = "tnum",
     )

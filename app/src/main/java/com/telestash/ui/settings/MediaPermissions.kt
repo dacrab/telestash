@@ -4,7 +4,6 @@ import android.Manifest.permission.READ_EXTERNAL_STORAGE
 import android.Manifest.permission.READ_MEDIA_IMAGES
 import android.Manifest.permission.READ_MEDIA_VIDEO
 import android.Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED
-import android.Manifest.permission.WRITE_EXTERNAL_STORAGE
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
@@ -23,14 +22,14 @@ object MediaPermissions {
     fun hasPartialGalleryAccess(context: Context): Boolean =
         hasGalleryAccess(context) && !(hasImageAccess(context) && hasVideoAccess(context))
 
-    fun hasImageAccess(context: Context): Boolean =
+    private fun hasImageAccess(context: Context): Boolean =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             granted(context, READ_MEDIA_IMAGES)
         } else {
             granted(context, READ_EXTERNAL_STORAGE)
         }
 
-    fun hasVideoAccess(context: Context): Boolean =
+    private fun hasVideoAccess(context: Context): Boolean =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             granted(context, READ_MEDIA_VIDEO)
         } else {
@@ -51,10 +50,7 @@ object MediaPermissions {
                 arrayOf(READ_MEDIA_IMAGES, READ_MEDIA_VIDEO, READ_MEDIA_VISUAL_USER_SELECTED)
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU ->
                 arrayOf(READ_MEDIA_IMAGES, READ_MEDIA_VIDEO)
-            else ->
-                // Pre-Q there's no scoped storage, so writing downloads back to
-                // the gallery needs the legacy write permission too.
-                arrayOf(READ_EXTERNAL_STORAGE, WRITE_EXTERNAL_STORAGE)
+            else -> arrayOf(READ_EXTERNAL_STORAGE)
         }
 
     private fun granted(

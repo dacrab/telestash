@@ -16,6 +16,14 @@ pre-releases and sort before the matching stable version.
   alongside the stable APKs. They keep readable class names for crash reports,
   install over a stable build, and are not debuggable.
 
+### Changed
+
+- Redesigned the app around a quiet archive aesthetic: ink-tinted neutrals, one
+  deep-blue accent, monospaced archive dates and message IDs, a consistent
+  three-destination navigation bar, and a flat logo with no gradients.
+- Minimum Android version is now 10 (API 29); older MediaStore compatibility
+  code and migrations from pre-0.3.0 schemas were removed.
+
 Version 0.4.0 is the next planned release.
 
 ## [0.3.0] - 2026-09-13

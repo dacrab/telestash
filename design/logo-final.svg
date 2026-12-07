@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 108 108">
+  <!-- TeleStash — flat archive mark. Mirrors ic_launcher_foreground.xml. -->
+  <rect width="108" height="108" fill="#0B5C8F"/>
+  <g fill="none" stroke="#FFFFFF" stroke-width="5" stroke-linejoin="round">
+    <rect x="34" y="26" width="44" height="44" rx="8" opacity="0.55"/>
+    <rect x="28" y="38" width="48" height="44" rx="9" fill="#0B5C8F"/>
+  </g>
+  <circle cx="40" cy="50" r="3.5" fill="#FFFFFF"/>
+  <path d="M33 74 L47 60 L56 68 L63 61 L72 70"
+        fill="none" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

@@ -413,7 +413,7 @@ private fun BackupStatusCard(
                 Column(Modifier.weight(1f)) {
                     Text(
                         title,
-                        style = MaterialTheme.typography.titleMediumEmphasized,
+                        style = MaterialTheme.typography.titleMedium,
                         color = color,
                         modifier = Modifier.semantics { heading() },
                     )
@@ -428,7 +428,7 @@ private fun BackupStatusCard(
                         Icon(
                             Icons.AutoMirrored.Filled.Login,
                             contentDescription = null,
-                            modifier = Modifier.size(18.dp),
+                            modifier = Modifier.size(20.dp),
                         )
                         Spacer(Modifier.width(4.dp))
                         Text(actionLabel)
@@ -477,7 +477,7 @@ private fun NotificationPermissionCard(
 private fun SectionHeader(title: String) {
     Text(
         title,
-        style = MaterialTheme.typography.titleMediumEmphasized,
+        style = MaterialTheme.typography.titleMedium,
         color = MaterialTheme.colorScheme.onSurface,
         modifier =
             Modifier
@@ -643,7 +643,7 @@ private fun LazyListScope.accountSection(onLogout: () -> Unit) {
                     Icon(
                         Icons.AutoMirrored.Filled.Logout,
                         contentDescription = null,
-                        modifier = Modifier.size(18.dp),
+                        modifier = Modifier.size(20.dp),
                     )
                     Spacer(Modifier.width(4.dp))
                     Text("Log out")

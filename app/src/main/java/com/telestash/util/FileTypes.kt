@@ -2,9 +2,8 @@ package com.telestash.util
 
 /** File-name/-type helpers shared by backup and message mapping. */
 object FileTypes {
-    /** Lower-case extensions treated as video when the MIME type is missing. */
-    val videoExtensions =
-        setOf("mp4", "mov", "mkv", "avi", "webm", "3gp", "m4v")
+    private val VIDEO_EXTENSIONS = setOf("mp4", "mov", "mkv", "avi", "webm", "3gp", "m4v")
+    private val IMAGE_EXTENSIONS = setOf("jpg", "jpeg", "png", "webp", "gif", "heic", "heif", "bmp", "avif")
 
     private val IMAGE_MIMES =
         mapOf(
@@ -25,8 +24,9 @@ object FileTypes {
             "m4v" to "video/x-m4v",
         )
 
-    /** True when the file name's extension is a known video one. */
-    fun isVideoName(name: String): Boolean = extensionOf(name) in videoExtensions
+    fun isVideoName(name: String): Boolean = extensionOf(name) in VIDEO_EXTENSIONS
+
+    fun isImageName(name: String): Boolean = extensionOf(name) in IMAGE_EXTENSIONS
 
     /** Best-guess MIME for an image file name (MediaStore insert needs one). */
     fun imageMime(name: String): String = IMAGE_MIMES[extensionOf(name)] ?: "image/jpeg"

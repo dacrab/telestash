@@ -1,7 +1,6 @@
 package com.telestash.data
 
 import androidx.paging.PagingSource
-import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Entity
@@ -13,8 +12,6 @@ import androidx.room.Query
 import androidx.room.RoomDatabase
 import androidx.room.Transaction
 import androidx.room.Upsert
-import androidx.room.migration.Migration
-import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
 /** A media item mirrored from Saved Messages into local Room cache. */
@@ -86,8 +83,8 @@ data class RemoteMediaEntity(
     val sizeBytes: Long,
     val isVideo: Boolean,
     val contentHash: String? = null,
-    @ColumnInfo(defaultValue = "''") val remoteFileId: String = "",
-    @ColumnInfo(defaultValue = "'document'") val remoteType: String = "document",
+    val remoteFileId: String = "",
+    val remoteType: String = "document",
 )
 
 /** A Saved Messages topic the user has added as an album. */
@@ -406,135 +403,6 @@ interface ItemDao {
         clearUploads()
     }
 }
-
-/**
- * Rebuilds `items` in the current shape and adds the newer tables, carrying rows
- * forward. v0.2.0 (schema 1) and v0.3.0 (schema 2) are the only upgrade paths
- * that have to keep working; Room replays one on next app start.
- */
-private fun migrateToCurrent(
-    db: SupportSQLiteDatabase,
-    fromVersion: Int,
-) {
-    // Columns carried forward, in the order the current table declares them.
-    val carriedForward =
-        when (fromVersion) {
-            // v1 (v0.2.0): no phash, no topicId, no albums table.
-            1 -> "`localPath`, `deviceUri`, NULL, 0, 0, NULL"
-            // v2 (v0.3.0): has topicId, still carries a now-unused phash.
-            2 -> "`localPath`, `deviceUri`, NULL, `topicId`, 0, NULL"
-            else -> error("Unsupported StashDb version $fromVersion")
-        }
-    db.execSQL(
-        """
-        CREATE TABLE `items_new` (
-            `messageId` INTEGER NOT NULL,
-            `chatId` INTEGER NOT NULL,
-            `date` INTEGER NOT NULL,
-            `fileId` INTEGER NOT NULL,
-            `fileName` TEXT NOT NULL,
-            `sizeBytes` INTEGER NOT NULL,
-            `isVideo` INTEGER NOT NULL,
-            `localPath` TEXT,
-            `deviceUri` TEXT,
-            `contentHash` TEXT,
-            `topicId` INTEGER NOT NULL,
-            `thumbFileId` INTEGER NOT NULL,
-            `miniJpeg` BLOB,
-            PRIMARY KEY(`messageId`)
-        )
-        """.trimIndent(),
-    )
-    db.execSQL(
-        """
-        INSERT INTO `items_new` (
-            `messageId`, `chatId`, `date`, `fileId`, `fileName`,
-            `sizeBytes`, `isVideo`, `localPath`, `deviceUri`,
-            `contentHash`, `topicId`, `thumbFileId`, `miniJpeg`
-        )
-        SELECT
-            `messageId`, `chatId`, `date`, `fileId`, `fileName`,
-            `sizeBytes`, `isVideo`, $carriedForward
-        FROM `items`
-        """.trimIndent(),
-    )
-    db.execSQL("DROP TABLE `items`")
-    db.execSQL("ALTER TABLE `items_new` RENAME TO `items`")
-
-    INDEXES.forEach(db::execSQL)
-    // v1 predates albums entirely; v2 already has the table.
-    if (fromVersion == 1) db.execSQL(CREATE_ALBUMS)
-    db.execSQL(CREATE_UPLOADS)
-    db.execSQL(CREATE_REMOTE_MEDIA)
-    REMOTE_MEDIA_INDEXES.forEach(db::execSQL)
-}
-
-private val INDEXES =
-    listOf(
-        "CREATE INDEX `index_items_topicId_date_messageId` ON `items` (`topicId`, `date`, `messageId`)",
-        "CREATE INDEX `index_items_topicId_isVideo_date_messageId` " +
-            "ON `items` (`topicId`, `isVideo`, `date`, `messageId`)",
-        "CREATE INDEX `index_items_deviceUri` ON `items` (`deviceUri`)",
-        "CREATE INDEX `index_items_contentHash` ON `items` (`contentHash`)",
-    )
-
-private val REMOTE_MEDIA_INDEXES =
-    listOf(
-        "CREATE INDEX IF NOT EXISTS `index_remote_media_accountId_topicId_sizeBytes_isVideo` " +
-            "ON `remote_media` (`accountId`, `topicId`, `sizeBytes`, `isVideo`)",
-        "CREATE INDEX IF NOT EXISTS `index_remote_media_accountId_topicId_contentHash` " +
-            "ON `remote_media` (`accountId`, `topicId`, `contentHash`)",
-        "CREATE INDEX IF NOT EXISTS `index_remote_media_accountId_remoteUniqueId` " +
-            "ON `remote_media` (`accountId`, `remoteUniqueId`)",
-    )
-
-private val CREATE_ALBUMS =
-    """
-    CREATE TABLE `albums` (
-        `topicId` INTEGER NOT NULL,
-        `name` TEXT NOT NULL,
-        `order` INTEGER NOT NULL,
-        PRIMARY KEY(`topicId`)
-    )
-    """.trimIndent()
-
-private val CREATE_UPLOADS =
-    """
-    CREATE TABLE `uploads` (
-        `contentHash` TEXT NOT NULL,
-        `deviceUri` TEXT,
-        PRIMARY KEY(`contentHash`)
-    )
-    """.trimIndent()
-
-private val CREATE_REMOTE_MEDIA =
-    """
-    CREATE TABLE `remote_media` (
-        `accountId` INTEGER NOT NULL,
-        `messageId` INTEGER NOT NULL,
-        `chatId` INTEGER NOT NULL,
-        `topicId` INTEGER NOT NULL,
-        `fileId` INTEGER NOT NULL,
-        `remoteUniqueId` TEXT NOT NULL,
-        `fileName` TEXT NOT NULL,
-        `sizeBytes` INTEGER NOT NULL,
-        `isVideo` INTEGER NOT NULL,
-        `contentHash` TEXT,
-        `remoteFileId` TEXT NOT NULL DEFAULT '',
-        `remoteType` TEXT NOT NULL DEFAULT 'document',
-        PRIMARY KEY(`accountId`, `messageId`)
-    )
-    """.trimIndent()
-
-val MIGRATION_1_9 =
-    object : Migration(1, 9) {
-        override fun migrate(db: SupportSQLiteDatabase) = migrateToCurrent(db, 1)
-    }
-
-val MIGRATION_2_9 =
-    object : Migration(2, 9) {
-        override fun migrate(db: SupportSQLiteDatabase) = migrateToCurrent(db, 2)
-    }
 
 @Database(
     entities = [

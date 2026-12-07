@@ -25,7 +25,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CloudOff
@@ -35,7 +34,6 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearWavyProgressIndicator
-import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -74,9 +72,10 @@ import com.telestash.UploadProgress
 import com.telestash.backup.BackupGate
 import com.telestash.model.StashItem
 import com.telestash.ui.components.AppLoadingIndicator
-import com.telestash.ui.components.ShapeBackdrop
-import com.telestash.ui.components.shimmerAlpha
+import com.telestash.ui.components.IconTile
 import com.telestash.ui.itemCount
+import com.telestash.ui.theme.ArchiveMeta
+import com.telestash.util.Format
 
 /** Placeholder cells shown during the very first cloud sync. */
 private const val SKELETON_CELLS = 24
@@ -117,7 +116,7 @@ fun GalleryScreen(
     // Nothing to show yet: either a first-load skeleton, or an explanation.
     if (photos.itemCount == 0) {
         if (gallery.syncing || gallery.loadingMore) {
-            LoadingGrid(vm, padding, uploadProgress)
+            LoadingGrid(vm, mediaFilter, padding, uploadProgress)
         } else {
             GalleryStatePanel(
                 vm = vm,
@@ -138,6 +137,7 @@ fun GalleryScreen(
         gallery = gallery,
         photos = photos,
         uploadProgress = uploadProgress,
+        mediaFilter = mediaFilter,
         selectedTab = selectedTab,
         inAlbum = inAlbum,
         gridState = gridState,
@@ -152,6 +152,7 @@ fun GalleryScreen(
 @Composable
 private fun LoadingGrid(
     vm: AppViewModel,
+    mediaFilter: Int,
     padding: PaddingValues,
     uploadProgress: UploadProgress?,
 ) = Column(
@@ -159,7 +160,7 @@ private fun LoadingGrid(
         .fillMaxSize()
         .padding(padding),
 ) {
-    MediaFilterRow(vm)
+    MediaFilterRow(mediaFilter, vm::setMediaFilter)
     UploadProgressRow(uploadProgress)
     SkeletonGrid(PaddingValues(0.dp), Modifier.weight(1f))
 }
@@ -170,6 +171,7 @@ private fun GalleryBody(
     gallery: GalleryUi,
     photos: LazyPagingItems<TimelineRow>,
     uploadProgress: UploadProgress?,
+    mediaFilter: Int,
     selectedTab: Int,
     inAlbum: Boolean,
     gridState: LazyGridState,
@@ -197,7 +199,7 @@ private fun GalleryBody(
             } else if (inAlbum && !selecting) {
                 UploadProgressRow(uploadProgress)
             }
-            if (!selecting) MediaFilterRow(vm)
+            if (!selecting) MediaFilterRow(mediaFilter, vm::setMediaFilter)
 
             MediaGrid(
                 photos = photos,
@@ -286,29 +288,19 @@ private fun BackupNotice(
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
         ) {
-            Box(
-                Modifier
-                    .size(40.dp)
-                    .background(
-                        MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.12f),
-                        CircleShape,
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    icon,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.size(22.dp),
-                )
-            }
+            Icon(
+                icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                modifier = Modifier.size(20.dp),
+            )
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(
                     title,
-                    style = MaterialTheme.typography.titleSmallEmphasized,
+                    style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onPrimaryContainer,
                 )
                 Text(
@@ -333,7 +325,7 @@ private fun UploadProgressRow(progress: UploadProgress?) {
     Column(
         Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 6.dp)
+            .padding(horizontal = 16.dp, vertical = 8.dp)
             .semantics(mergeDescendants = true) {
                 contentDescription = "Uploading $done of $total"
                 liveRegion = LiveRegionMode.Polite
@@ -347,7 +339,7 @@ private fun UploadProgressRow(progress: UploadProgress?) {
             )
             Text(
                 progress.percentLabel,
-                style = MaterialTheme.typography.labelLargeEmphasized,
+                style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.primary,
             )
         }
@@ -365,7 +357,6 @@ private fun SkeletonGrid(
     padding: PaddingValues,
     modifier: Modifier = Modifier,
 ) {
-    val shimmer = shimmerAlpha()
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minSize = 110.dp),
         contentPadding = PaddingValues(2.dp),
@@ -382,9 +373,9 @@ private fun SkeletonGrid(
                 Modifier
                     .padding(horizontal = 12.dp, vertical = 12.dp)
                     .widthIn(max = 140.dp)
-                    .height(26.dp)
+                    .height(24.dp)
                     .clip(MaterialTheme.shapes.small)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = shimmer)),
+                    .background(MaterialTheme.colorScheme.surfaceContainerHighest),
             )
         }
         items(SKELETON_CELLS) {
@@ -394,7 +385,7 @@ private fun SkeletonGrid(
                     .aspectRatio(1f)
                     .padding(2.dp)
                     .clip(MaterialTheme.shapes.small)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = shimmer)),
+                    .background(MaterialTheme.colorScheme.surfaceContainerHighest),
             )
         }
     }
@@ -431,9 +422,9 @@ private fun GalleryStatePanel(
         verticalArrangement = Arrangement.Center,
     ) {
         UploadProgressRow(uploadProgress)
-        MediaFilterRow(vm)
+        MediaFilterRow(mediaFilter, vm::setMediaFilter)
         Spacer(Modifier.height(20.dp))
-        ShapeBackdrop(
+        IconTile(
             modifier = Modifier.size(104.dp),
             color =
                 if (isError) {
@@ -441,19 +432,18 @@ private fun GalleryStatePanel(
                 } else {
                     MaterialTheme.colorScheme.primaryContainer
                 },
-            shape = MaterialShapes.Clover4Leaf,
         ) {
             Icon(
                 icon,
                 contentDescription = null,
                 tint = iconTint,
-                modifier = Modifier.size(44.dp),
+                modifier = Modifier.size(28.dp),
             )
         }
         Spacer(Modifier.height(16.dp))
         Text(
             title,
-            style = MaterialTheme.typography.headlineSmallEmphasized,
+            style = MaterialTheme.typography.headlineSmall,
             textAlign = TextAlign.Center,
             modifier =
                 Modifier.semantics {
@@ -461,7 +451,7 @@ private fun GalleryStatePanel(
                     liveRegion = LiveRegionMode.Polite
                 },
         )
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(8.dp))
         Text(
             message,
             textAlign = TextAlign.Center,
@@ -514,7 +504,7 @@ private fun SyncErrorBanner(
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
         ) {
             Icon(
                 Icons.Filled.CloudOff,
@@ -522,7 +512,7 @@ private fun SyncErrorBanner(
                 tint = MaterialTheme.colorScheme.onErrorContainer,
                 modifier = Modifier.size(20.dp),
             )
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(12.dp))
             Text(
                 if (inAlbum) {
                     "Showing saved items. Couldn't refresh this album."
@@ -540,8 +530,10 @@ private fun SyncErrorBanner(
 
 /** All / Photos / Videos filter, as a single-choice segmented control. */
 @Composable
-private fun MediaFilterRow(vm: AppViewModel) {
-    val filter by vm.mediaFilter.collectAsStateWithLifecycle()
+private fun MediaFilterRow(
+    filter: Int,
+    onSelect: (Int) -> Unit,
+) {
     val options =
         listOf(
             AppViewModel.FILTER_ALL to "All",
@@ -558,7 +550,7 @@ private fun MediaFilterRow(vm: AppViewModel) {
             options.forEachIndexed { index, (value, label) ->
                 SegmentedButton(
                     selected = filter == value,
-                    onClick = { vm.setMediaFilter(value) },
+                    onClick = { onSelect(value) },
                     shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size),
                     label = { Text(label) },
                 )
@@ -611,7 +603,7 @@ private fun MediaGrid(
                 },
             ) { index ->
                 when (val row = photos[index]) {
-                    is TimelineRow.Month -> MonthHeader(row.label)
+                    is TimelineRow.Month -> MonthHeader(row.date)
                     is TimelineRow.Photo -> {
                         val item = row.item
                         val isSelected = selected?.contains(item.messageId) == true
@@ -671,20 +663,20 @@ private fun MediaGrid(
     }
 }
 
-/** Expressive month divider: emphasized label with a short rule. */
+/** Month stamp and a hairline rule — the archive page marker. */
 @Composable
-private fun MonthHeader(label: String) {
+private fun MonthHeader(date: Int) {
     Row(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .padding(start = 12.dp, end = 12.dp, top = 16.dp, bottom = 6.dp),
+                .padding(start = 12.dp, end = 12.dp, top = 16.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            label,
-            style = MaterialTheme.typography.titleLargeEmphasized,
-            color = MaterialTheme.colorScheme.onSurface,
+            Format.monthCode(date),
+            style = ArchiveMeta,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.semantics { heading() },
         )
         Spacer(Modifier.width(12.dp))

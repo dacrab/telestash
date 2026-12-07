@@ -229,7 +229,7 @@ private fun PreviewErrorTile(
             Icons.Filled.BrokenImage,
             contentDescription = contentDescription,
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(28.dp),
+            modifier = Modifier.size(20.dp),
         )
     }
 }
@@ -247,30 +247,34 @@ private fun VideoBadgeTile(contentDescription: String?) {
             Icons.Filled.PlayArrow,
             contentDescription = contentDescription,
             tint = Color.White.copy(alpha = 0.9f),
-            modifier = Modifier.size(32.dp),
+            modifier = Modifier.size(20.dp),
         )
     }
 }
 
 /** Plays a gallery video, or a cheap thumbnail tile when [thumbOnly]. */
-@OptIn(UnstableApi::class)
 @Composable
 fun VideoPlayer(
     item: StashItem,
     active: Boolean,
     thumbOnly: Boolean = false,
 ) {
+    if (thumbOnly) {
+        StashImage(item, contentScale = ContentScale.Fit, thumbOnly = true)
+    } else {
+        VideoFilePlayer(item, active)
+    }
+}
+
+@OptIn(UnstableApi::class)
+@Composable
+private fun VideoFilePlayer(
+    item: StashItem,
+    active: Boolean,
+) {
     val context = LocalContext.current
     var retryTick by remember(item.fileId) { mutableIntStateOf(0) }
-    val resolved = rememberResolved(item, thumbOnly, retryTick)
-
-    if (thumbOnly) {
-        // Neighbor pages: only a cheap thumbnail tile is needed; downloading the
-        // whole video and spinning up a decoder for a page the user may never
-        // watch just makes swiping stall behind a full TDLib download.
-        StashImage(item, contentScale = ContentScale.Fit, thumbOnly = true)
-        return
-    }
+    val resolved = rememberResolved(item, thumbOnly = false, retryTick)
 
     val readyPath = (resolved as? Resolved.Ready)?.path
     if (readyPath != null) {

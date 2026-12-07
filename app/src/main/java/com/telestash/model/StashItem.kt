@@ -64,7 +64,7 @@ internal fun parse(message: TdApi.Message): ParsedMessage? =
                         message = message,
                         file = document.document,
                         name = name,
-                        isVideo = document.mimeType.startsWith("video/") || name.isVideoName(),
+                        isVideo = document.mimeType.startsWith("video/") || FileTypes.isVideoName(name),
                         thumbFileId = document.thumbnail?.file?.id ?: 0,
                         miniJpeg = document.minithumbnail?.data,
                     ),
@@ -146,14 +146,5 @@ private fun isGalleryMime(
         mime.startsWith("image/") || mime.startsWith("video/") -> true
         mime.isNotBlank() -> false
         // Telegram leaves the MIME blank for some uploads; trust the extension.
-        else -> name.isVideoName() || name.isStillImageName()
+        else -> FileTypes.isVideoName(name) || FileTypes.isImageName(name)
     }
-
-private val IMAGE_EXTENSIONS =
-    setOf("jpg", "jpeg", "png", "webp", "gif", "heic", "heif", "bmp", "avif")
-
-private fun String.isVideoName(): Boolean = extension() in FileTypes.videoExtensions
-
-private fun String.isStillImageName(): Boolean = extension() in IMAGE_EXTENSIONS
-
-private fun String.extension(): String = substringAfterLast('.', "").lowercase()

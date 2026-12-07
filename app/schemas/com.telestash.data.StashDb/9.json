@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 9,
-    "identityHash": "3aed4850bfaa514386a91cc296d6fda2",
+    "identityHash": "dd6b0e36651e8b727d37776e9fa56a06",
     "entities": [
       {
         "tableName": "items",
@@ -188,7 +188,7 @@
       },
       {
         "tableName": "remote_media",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`accountId` INTEGER NOT NULL, `messageId` INTEGER NOT NULL, `chatId` INTEGER NOT NULL, `topicId` INTEGER NOT NULL, `fileId` INTEGER NOT NULL, `remoteUniqueId` TEXT NOT NULL, `fileName` TEXT NOT NULL, `sizeBytes` INTEGER NOT NULL, `isVideo` INTEGER NOT NULL, `contentHash` TEXT, `remoteFileId` TEXT NOT NULL DEFAULT '', `remoteType` TEXT NOT NULL DEFAULT 'document', PRIMARY KEY(`accountId`, `messageId`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`accountId` INTEGER NOT NULL, `messageId` INTEGER NOT NULL, `chatId` INTEGER NOT NULL, `topicId` INTEGER NOT NULL, `fileId` INTEGER NOT NULL, `remoteUniqueId` TEXT NOT NULL, `fileName` TEXT NOT NULL, `sizeBytes` INTEGER NOT NULL, `isVideo` INTEGER NOT NULL, `contentHash` TEXT, `remoteFileId` TEXT NOT NULL, `remoteType` TEXT NOT NULL, PRIMARY KEY(`accountId`, `messageId`))",
         "fields": [
           {
             "fieldPath": "accountId",
@@ -253,15 +253,13 @@
             "fieldPath": "remoteFileId",
             "columnName": "remoteFileId",
             "affinity": "TEXT",
-            "notNull": true,
-            "defaultValue": "''"
+            "notNull": true
           },
           {
             "fieldPath": "remoteType",
             "columnName": "remoteType",
             "affinity": "TEXT",
-            "notNull": true,
-            "defaultValue": "'document'"
+            "notNull": true
           }
         ],
         "primaryKey": {
@@ -310,7 +308,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '3aed4850bfaa514386a91cc296d6fda2')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'dd6b0e36651e8b727d37776e9fa56a06')"
     ]
   }
 }

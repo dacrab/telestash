@@ -4,7 +4,6 @@ import android.content.ContentResolver
 import android.content.ContentValues
 import android.content.Context
 import android.net.Uri
-import android.os.Build
 import android.provider.MediaStore
 import android.util.Log
 import com.telestash.data.ItemDao
@@ -40,15 +39,14 @@ internal class MediaStoreSaver(
             } else {
                 DeviceMedia.imageCollectionPrimary()
             }
-        val usesPending = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
-        val values = contentValues(displayName, isVideo, usesPending)
+        val values = contentValues(displayName, isVideo)
         val uri =
             resolver.insert(collection, values)
                 ?: error("Could not create MediaStore entry")
         var published = false
         try {
             val contentHash = copyAndHash(resolver, uri, source)
-            publishIfNeeded(resolver, uri, usesPending)
+            publish(resolver, uri)
             published = true
             dao.upsertUploaded(
                 listOf(
@@ -67,19 +65,15 @@ internal class MediaStoreSaver(
     private fun contentValues(
         displayName: String,
         isVideo: Boolean,
-        usesPending: Boolean,
     ): ContentValues =
         ContentValues().apply {
-            put(MediaStore.MediaColumns.DISPLAY_NAME, sanitize(displayName))
+            put(MediaStore.MediaColumns.DISPLAY_NAME, FileTypes.sanitizeName(displayName))
             put(
                 MediaStore.MediaColumns.MIME_TYPE,
                 if (isVideo) FileTypes.videoMime(displayName) else FileTypes.imageMime(displayName),
             )
-            if (usesPending) put(MediaStore.MediaColumns.IS_PENDING, 1)
+            put(MediaStore.MediaColumns.IS_PENDING, 1)
         }
-
-    /** Telegram names can hold a path separator; MediaStore rejects those. */
-    private fun sanitize(displayName: String): String = FileTypes.sanitizeName(displayName)
 
     private fun copyAndHash(
         resolver: ContentResolver,
@@ -93,12 +87,10 @@ internal class MediaStoreSaver(
         return Hashing.hex(digest.digest())
     }
 
-    private fun publishIfNeeded(
+    private fun publish(
         resolver: ContentResolver,
         uri: Uri,
-        usesPending: Boolean,
     ) {
-        if (!usesPending) return
         val published =
             ContentValues().apply {
                 put(MediaStore.MediaColumns.IS_PENDING, 0)

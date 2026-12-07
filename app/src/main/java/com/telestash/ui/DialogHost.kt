@@ -1,10 +1,6 @@
 package com.telestash.ui
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Logout
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -38,10 +34,7 @@ sealed interface DialogState {
     ) : DialogState
 }
 
-/**
- * Which overlays are showing. Held as one object so the app shell passes a
- * single value to [DialogHost] instead of a dozen flags.
- */
+/** Which overlays are showing. */
 @Stable
 class DialogHostState {
     var viewer by mutableStateOf<StashItem?>(null)
@@ -53,6 +46,9 @@ class DialogHostState {
     fun closeAll() {
         viewer = null
         pendingDelete = DialogState.None
+        confirmLogout = false
+        showNewAlbum = false
+        showAddToAlbum = false
     }
 }
 
@@ -112,7 +108,6 @@ fun DialogHost(
     if (dialogs.confirmLogout) {
         AlertDialog(
             onDismissRequest = { dialogs.confirmLogout = false },
-            icon = { Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null) },
             title = { Text("Log out?") },
             text = { Text("You'll need to sign in again with your phone number.") },
             confirmButton = {
@@ -146,7 +141,6 @@ private fun DeleteConfirmDialog(
     onDismiss: () -> Unit,
 ) = AlertDialog(
     onDismissRequest = onDismiss,
-    icon = { Icon(Icons.Filled.Delete, contentDescription = null) },
     iconContentColor = MaterialTheme.colorScheme.error,
     title = { Text(if (count == 1) "Delete this item?" else "Delete $count items?") },
     text = {

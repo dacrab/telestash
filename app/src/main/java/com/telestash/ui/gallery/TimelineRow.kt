@@ -8,6 +8,7 @@ import com.telestash.model.StashItem
 sealed interface TimelineRow {
     data class Month(
         val label: String,
+        val date: Int,
     ) : TimelineRow
 
     data class Photo(

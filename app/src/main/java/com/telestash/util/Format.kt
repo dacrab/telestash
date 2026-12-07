@@ -20,6 +20,7 @@ object Format {
     ) {
         val date = DateTimeFormatter.ofPattern("MMM d, yyyy", locale)
         val month = DateTimeFormatter.ofPattern("MMMM yyyy", locale)
+        val monthCode = DateTimeFormatter.ofPattern("MMM yyyy", locale)
     }
 
     private fun cached(): FormatCache {
@@ -35,6 +36,10 @@ object Format {
 
     /** "September 2026" month bucket label for timeline headers. */
     fun monthYear(epochSec: Int): String = cached().let { it.month.format(atLocalTime(epochSec, it.zone)) }
+
+    /** "SEP 2026" archive stamp for a month section. */
+    fun monthCode(epochSec: Int): String =
+        cached().let { it.monthCode.format(atLocalTime(epochSec, it.zone)).uppercase(it.locale) }
 
     /** "3.4 MB" style byte size. */
     fun size(bytes: Long): String {

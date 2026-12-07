@@ -1,5 +1,8 @@
 package com.telestash.ui
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -17,7 +20,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.AllInclusive
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
@@ -36,6 +38,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
@@ -52,10 +56,22 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.telestash.AppViewModel
 import com.telestash.AppViewModel.Companion.MIN_API_HASH_LENGTH
-import com.telestash.ui.components.ShapeBackdrop
+import com.telestash.ui.components.BrandHeader
+import com.telestash.ui.theme.ArchiveMeta
 
 /** Telegram api_id values are numeric IDs; a plausible one is at least this many digits. */
 private const val MIN_API_ID_LENGTH = 6
+
+// Proportions of the matte print's drawn landscape.
+private const val SUN_X = 0.74f
+private const val SUN_Y = 0.26f
+private const val SUN_RADIUS = 0.1f
+private const val HILL_FAR_X = 0.2f
+private const val HILL_FAR_Y = 1.08f
+private const val HILL_FAR_RADIUS = 0.28f
+private const val HILL_NEAR_X = 0.82f
+private const val HILL_NEAR_Y = 1.14f
+private const val HILL_NEAR_RADIUS = 0.22f
 
 /**
  * First-run welcome: what TeleStash is, then a card to connect the user's own
@@ -73,46 +89,80 @@ fun OnboardingScreen(vm: AppViewModel) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Spacer(Modifier.height(32.dp))
-        BrandHeader()
+        BrandHeader(modifier = Modifier.semantics { heading() })
+        Spacer(Modifier.height(4.dp))
+        Text(
+            "Full-quality photos, stored in your Telegram Saved Messages",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
         Spacer(Modifier.height(24.dp))
-        FeatureRow(Icons.Filled.Lock, "Direct to Telegram", "No TeleStash media server")
+        ArchivePrint()
+        Spacer(Modifier.height(24.dp))
+        FeatureRow(Icons.Filled.Lock, "No media server", "Files stay in your own account")
         Spacer(Modifier.height(8.dp))
-        FeatureRow(Icons.Filled.AllInclusive, "Saved Messages", "Uses your Telegram storage")
+        FeatureRow(Icons.Filled.AllInclusive, "Full quality", "Originals, never recompressed")
         Spacer(Modifier.height(8.dp))
-        FeatureRow(Icons.AutoMirrored.Filled.Send, "Automatic backup", "Choose when new photos are uploaded")
+        FeatureRow(Icons.AutoMirrored.Filled.Send, "Automatic backup", "Wi-Fi and charging rules")
         Spacer(Modifier.height(24.dp))
         CredentialsCard(vm)
         Spacer(Modifier.height(16.dp))
     }
 }
 
-/** The logo, name and one-line pitch shown above the form. */
+/** One matte print, dated like an archive item, as the onboarding moment. */
 @Composable
-private fun BrandHeader() {
-    ShapeBackdrop(
-        modifier = Modifier.size(88.dp),
-        color = MaterialTheme.colorScheme.primaryContainer,
+private fun ArchivePrint() {
+    androidx.compose.material3.Surface(
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        modifier = Modifier.fillMaxWidth(),
     ) {
-        Icon(
-            Icons.Filled.PhotoLibrary,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-            modifier = Modifier.size(44.dp),
-        )
+        Column {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(3.dp)
+                    .background(MaterialTheme.colorScheme.primary),
+            )
+            Column(Modifier.padding(16.dp)) {
+                Text(
+                    "12 SEP 2026",
+                    style = ArchiveMeta,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(12.dp))
+                val paper = MaterialTheme.colorScheme.surfaceContainer
+                val sun = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
+                val hillFar = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.28f)
+                val hillNear = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.42f)
+                Canvas(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(88.dp)
+                        .clip(MaterialTheme.shapes.small),
+                ) {
+                    drawRect(paper)
+                    drawCircle(
+                        sun,
+                        radius = size.minDimension * SUN_RADIUS,
+                        center = Offset(size.width * SUN_X, size.height * SUN_Y),
+                    )
+                    drawCircle(
+                        hillFar,
+                        radius = size.width * HILL_FAR_RADIUS,
+                        center = Offset(size.width * HILL_FAR_X, size.height * HILL_FAR_Y),
+                    )
+                    drawCircle(
+                        hillNear,
+                        radius = size.width * HILL_NEAR_RADIUS,
+                        center = Offset(size.width * HILL_NEAR_X, size.height * HILL_NEAR_Y),
+                    )
+                }
+            }
+        }
     }
-    Spacer(Modifier.height(16.dp))
-    Text(
-        "TeleStash",
-        style = MaterialTheme.typography.displaySmallEmphasized,
-        modifier = Modifier.semantics { heading() },
-    )
-    Spacer(Modifier.height(4.dp))
-    Text(
-        "A calm home for your Telegram photos",
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        textAlign = TextAlign.Center,
-    )
 }
 
 /** Form to paste the Telegram API credentials and connect the account. */
@@ -120,7 +170,7 @@ private fun BrandHeader() {
 private fun CredentialsCard(vm: AppViewModel) {
     var apiId by remember { mutableStateOf("") }
     var apiHash by remember { mutableStateOf("") }
-    var saving by remember { mutableStateOf(false) }
+    val saving by vm.authBusy.collectAsStateWithLifecycle()
     val authError by vm.authError.collectAsStateWithLifecycle()
     val idValid = apiId.length >= MIN_API_ID_LENGTH
     val hashValid = apiHash.trim().length >= MIN_API_HASH_LENGTH
@@ -161,10 +211,7 @@ private fun CredentialsCard(vm: AppViewModel) {
             }
             Spacer(Modifier.height(12.dp))
             Button(
-                onClick = {
-                    saving = true
-                    vm.saveCredentials(apiId, apiHash).invokeOnCompletion { saving = false }
-                },
+                onClick = { vm.saveCredentials(apiId, apiHash) },
                 enabled = idValid && hashValid && !saving,
                 modifier = Modifier.fillMaxWidth(),
             ) {
@@ -180,7 +227,7 @@ private fun CredentialsCard(vm: AppViewModel) {
                 TextButton(
                     enabled = !saving,
                     onClick = {
-                        saving = false
+                        vm.backToAuthStep()
                         apiId = ""
                         apiHash = ""
                     },
@@ -251,12 +298,12 @@ private fun FeatureRow(
         Icon(
             icon,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(20.dp),
         )
         Spacer(Modifier.width(12.dp))
         Column {
-            Text(title, style = MaterialTheme.typography.titleSmallEmphasized)
+            Text(title, style = MaterialTheme.typography.titleSmall)
             Text(
                 subtitle,
                 style = MaterialTheme.typography.bodySmall,

@@ -7,16 +7,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** One message that duplicates another by exact content hash. */
-data class DuplicateItem(
-    val messageId: Long,
-    val chatId: Long,
-    val contentHash: String,
-)
-
-/** Byte-identical messages; [keepMessageId] is the oldest and is kept. */
 data class DuplicateGroup(
-    val items: List<DuplicateItem>,
+    val items: List<ExactHashCandidate>,
     val keepMessageId: Long,
 )
 
@@ -27,25 +19,16 @@ data class GalleryHealth(
     val removableCount: Int get() = duplicateGroups.sumOf { it.items.size - 1 }
 }
 
-/** Outcome of a cleanup run: messages removed and messages that failed. */
 data class CleanupResult(
     val removed: Int,
     val failed: Int,
     val error: String? = null,
 )
 
-private fun ExactHashCandidate.toDuplicateItem() =
-    DuplicateItem(
-        messageId = messageId,
-        chatId = chatId,
-        contentHash = contentHash,
-    )
-
 /** Finds exact-content duplicate messages and deletes all but the oldest. */
 class GalleryCleanup(
     private val dao: ItemDao,
     private val client: () -> TgClient?,
-    private val accountId: suspend () -> Long,
 ) {
     /** Groups the local index by content hash and keeps every group with duplicates. */
     suspend fun scan(): GalleryHealth =
@@ -58,15 +41,14 @@ class GalleryCleanup(
                     .filter { it.size > 1 }
                     .map { candidates ->
                         DuplicateGroup(
-                            items = candidates.map { it.toDuplicateItem() },
+                            items = candidates,
                             keepMessageId = candidates.minOf { it.messageId },
                         )
                     }
             GalleryHealth(groups)
         }
 
-    /** Every item in the group except the one we keep. */
-    private fun DuplicateGroup.extras(): List<DuplicateItem> = items.filter { it.messageId != keepMessageId }
+    private fun DuplicateGroup.extras() = items.filter { it.messageId != keepMessageId }
 
     /** Deletes every duplicate except the kept one, cloud first, then local rows. */
     suspend fun clean(health: GalleryHealth): CleanupResult =
@@ -83,7 +65,7 @@ class GalleryCleanup(
             }
             val currentAccountId =
                 try {
-                    accountId()
+                    c.currentUserId()
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
