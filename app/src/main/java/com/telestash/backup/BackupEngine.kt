@@ -19,8 +19,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.drinkless.tdlib.TdApi
 import java.io.File
-import java.security.MessageDigest
-import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Upload engine for every path — the worker, "back up now" and manual picks all
@@ -139,8 +137,6 @@ object BackupEngine {
                     remoteBudget = RemoteVerificationBudget(),
                     knownHashes = knownHashes,
                     knownUris = dao.allDeviceUris().toMutableSet(),
-                    processedUris = mutableSetOf(),
-                    seq = AtomicInteger(0),
                     dedupe = dedupe,
                 )
             items.forEachIndexed { index, item ->
@@ -151,10 +147,7 @@ object BackupEngine {
                     Outcome.FAILED -> failedNames.add(item.displayName)
                 }
                 if (result.possibleRemoteMatch) possibleRemoteMatches.add(item.displayName)
-                if (result.outcome != Outcome.FAILED) {
-                    pass.processedUris += item.uri.toString()
-                    pass.knownUris += item.uri.toString()
-                }
+                if (result.outcome != Outcome.FAILED) pass.markHandled(item)
                 onProgress(index + 1, items.size)
             }
             Summary(
@@ -190,20 +183,29 @@ object BackupEngine {
      * are loaded once and grown as uploads succeed, instead of querying per item.
      */
     private class UploadPass(
-        val context: Context,
-        val client: TgClient,
-        val dao: ItemDao,
-        val topicId: Long,
-        val remoteAccountId: Long,
+        private val context: Context,
+        private val client: TgClient,
+        private val dao: ItemDao,
+        private val topicId: Long,
+        private val remoteAccountId: Long,
         private val remoteBudget: RemoteVerificationBudget,
         private val knownHashes: MutableSet<String>,
-        val knownUris: MutableSet<String>,
-        val processedUris: MutableSet<String>,
-        private val seq: AtomicInteger,
+        private val knownUris: MutableSet<String>,
         dedupe: Boolean,
     ) {
+        private val processedUris = mutableSetOf<String>()
+
+        /** Uploads run one at a time on the backupAll loop, so a plain counter suffices. */
+        private var seq = 0
+
         /** Dedupe only applies to the main library; album copies stay independent. */
         private val shouldDedupe = dedupe && topicId == 0L
+
+        fun markHandled(item: PendingMedia) {
+            val uri = item.uri.toString()
+            processedUris += uri
+            knownUris += uri
+        }
 
         suspend fun upload(item: PendingMedia): UploadResult {
             val uri = item.uri.toString()
@@ -212,7 +214,7 @@ object BackupEngine {
             }
             var staged: Staged? = null
             return try {
-                val copy = stage(context, item, seq) ?: return UploadResult(Outcome.FAILED)
+                val copy = stage(context, item, ++seq) ?: return UploadResult(Outcome.FAILED)
                 staged = copy
 
                 if (shouldDedupe && copy.contentHash in knownHashes) return recordSkip(item, copy)
@@ -409,8 +411,11 @@ object BackupEngine {
 
     private object SavedMessagesIndex {
         private val mutex = Mutex()
-        private var indexedAccountId = 0L
-        private var indexedAt = 0L
+
+        // Read lock-free by isFresh while invalidate writes them under the mutex.
+        @Volatile private var indexedAccountId = 0L
+
+        @Volatile private var indexedAt = 0L
 
         suspend fun ensure(
             dao: ItemDao,
@@ -498,24 +503,26 @@ object BackupEngine {
     private fun stage(
         context: Context,
         item: PendingMedia,
-        seq: AtomicInteger,
+        seq: Int,
     ): Staged? {
         val dir = File(context.cacheDir, STAGING_DIR)
-        if (!dir.isDirectory && !dir.mkdirs()) return null
-        if (!dir.isDirectory) return null
+        if (!dir.isDirectory) {
+            dir.mkdirs()
+            if (!dir.isDirectory) return null
+        }
         val extension = item.displayName.substringAfterLast('.', "")
         val suffix = if (extension.isNotEmpty() && extension.length <= MAX_STAGED_SUFFIX_LENGTH) ".$extension" else ""
         val safeName = FileTypes.sanitizeName(item.displayName, suffix)
-        val staged = File(dir, "${System.currentTimeMillis()}_${seq.incrementAndGet()}_$safeName")
-        val digest = MessageDigest.getInstance("SHA-256")
+        val staged = File(dir, "${System.currentTimeMillis()}_${seq}_$safeName")
         var complete = false
         return try {
             val input = context.contentResolver.openInputStream(item.uri) ?: return null
-            input.use { source ->
-                staged.outputStream().use { output -> Hashing.copy(source, output, digest) }
-            }
+            val hash =
+                input.use { source ->
+                    staged.outputStream().use { output -> Hashing.sha256(source, output) }
+                }
             complete = true
-            Staged(staged, Hashing.hex(digest.digest()))
+            Staged(staged, hash)
         } catch (_: Exception) {
             null
         } finally {
@@ -528,13 +535,10 @@ object BackupEngine {
         uri: Uri,
         displayName: String,
         isVideo: Boolean,
-        sizeBytes: Long = 0L,
     ): PendingMedia =
         PendingMedia(
             uri = uri,
             displayName = displayName,
-            bucket = "",
-            sizeBytes = sizeBytes,
             isVideo = isVideo,
         )
 

@@ -375,6 +375,16 @@ interface ItemDao {
         ids.chunked(SQL_BIND_CHUNK).forEach { deleteInChunk(it) }
     }
 
+    /** Deletes gallery rows and their remote-index entries together. */
+    @Transaction
+    suspend fun deleteLocal(
+        accountId: Long,
+        ids: List<Long>,
+    ) {
+        deleteByIds(ids)
+        deleteRemoteMediaByMessageIds(accountId, ids)
+    }
+
     /** Deletes every gallery row; albums and the remote index are untouched. */
     @Query("DELETE FROM items")
     suspend fun clearItems()

@@ -1,4 +1,4 @@
-package com.telestash
+package com.telestash.backup
 
 import android.content.Context
 import androidx.work.BackoffPolicy
@@ -9,7 +9,6 @@ import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
-import com.telestash.backup.BackupWorker
 import java.util.concurrent.TimeUnit
 
 /** Owns the periodic backup job and the network/charging constraints it runs under. */
@@ -27,6 +26,7 @@ internal class BackupScheduler(
         if (!enabled) {
             workManager.cancelUniqueWork(BackupWorker.PERIODIC)
             workManager.cancelUniqueWork(BackupWorker.ONE_SHOT)
+            workManager.cancelUniqueWork(BackupWorker.FLOOD_RETRY)
             return
         }
         val constraints = constraints(wifiOnly, chargingOnly)

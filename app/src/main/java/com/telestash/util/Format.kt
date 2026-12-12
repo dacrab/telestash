@@ -1,6 +1,7 @@
 package com.telestash.util
 
 import java.time.Instant
+import java.time.YearMonth
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -41,14 +42,18 @@ object Format {
     fun monthCode(epochSec: Int): String =
         cached().let { it.monthCode.format(atLocalTime(epochSec, it.zone)).uppercase(it.locale) }
 
+    /** Year-month bucket in the local zone; cheaper than formatting a label to compare months. */
+    fun monthKey(epochSec: Int): YearMonth = cached().let { YearMonth.from(atLocalTime(epochSec, it.zone)) }
+
     /** "3.4 MB" style byte size. */
     fun size(bytes: Long): String {
         val locale = Locale.getDefault()
+        val safeBytes = bytes.coerceAtLeast(0L)
         return when {
-            bytes < BYTES_PER_KB -> "$bytes B"
-            bytes < BYTES_PER_MB -> "%.1f KB".format(locale, bytes / BYTES_PER_KB.toDouble())
-            bytes < BYTES_PER_GB -> "%.1f MB".format(locale, bytes / BYTES_PER_MB.toDouble())
-            else -> "%.1f GB".format(locale, bytes / BYTES_PER_GB.toDouble())
+            safeBytes < BYTES_PER_KB -> "$safeBytes B"
+            safeBytes < BYTES_PER_MB -> "%.1f KB".format(locale, safeBytes / BYTES_PER_KB.toDouble())
+            safeBytes < BYTES_PER_GB -> "%.1f MB".format(locale, safeBytes / BYTES_PER_MB.toDouble())
+            else -> "%.1f GB".format(locale, safeBytes / BYTES_PER_GB.toDouble())
         }
     }
 

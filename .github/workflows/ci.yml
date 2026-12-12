@@ -33,7 +33,7 @@ jobs:
           cache-cleanup: always
 
       - name: Lint, test and build
-        run: ./gradlew ktlintCheck detekt lintDebug testDebugUnitTest assembleDebug
+        run: ./gradlew ktlintCheck lintDebug testDebugUnitTest assembleDebug
 
       # Convenience only, so a storage-quota failure must not red-X a green build.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -48,6 +48,9 @@ object DbKeyStore {
             unwrap(stored)
         } catch (e: GeneralSecurityException) {
             throw IllegalStateException("Could not unwrap stored TDLib database key", e)
+        } catch (e: IllegalArgumentException) {
+            // Base64 decoding of a corrupted stored value lands here instead.
+            throw IllegalStateException("Stored TDLib database key is unreadable; clear app data to sign in again", e)
         }
 
     private fun keystoreKey(createIfMissing: Boolean = true): SecretKey {

@@ -41,15 +41,14 @@ import com.telestash.util.Format
 
 private val CellShape = RoundedCornerShape(8.dp)
 
-/** One square timeline cell with quiet selection state. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun GalleryCell(
     item: StashItem,
-    selected: Boolean = false,
-    selectionMode: Boolean = false,
-    onClick: () -> Unit = {},
-    onLongClick: () -> Unit = {},
+    selected: Boolean,
+    selectionMode: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
 ) {
     // Built once per cell state instead of on every recomposition (date formatting allocates).
     val description =
@@ -100,14 +99,12 @@ fun GalleryCell(
         if (item.isVideo) {
             Badge(
                 icon = Icons.Filled.PlayArrow,
-                description = null,
                 modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp),
             )
         }
         if (item.deviceUri != null) {
             Badge(
                 icon = Icons.Filled.CloudDone,
-                description = null,
                 modifier = Modifier.align(Alignment.BottomStart).padding(8.dp),
             )
         }
@@ -131,11 +128,9 @@ fun GalleryCell(
     }
 }
 
-/** Small translucent circular glyph used for video and backup markers. */
 @Composable
 private fun Badge(
     icon: ImageVector,
-    description: String?,
     modifier: Modifier = Modifier,
 ) {
     Surface(
@@ -145,7 +140,7 @@ private fun Badge(
         modifier = modifier.size(24.dp),
     ) {
         Box(contentAlignment = Alignment.Center) {
-            Icon(icon, contentDescription = description, modifier = Modifier.size(16.dp))
+            Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp))
         }
     }
 }

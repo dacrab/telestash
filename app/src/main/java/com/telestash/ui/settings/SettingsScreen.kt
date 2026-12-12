@@ -56,19 +56,19 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.telestash.AppViewModel
-import com.telestash.GalleryHealth
-import com.telestash.UploadProgress
 import com.telestash.backup.BackupGate
+import com.telestash.backup.UploadProgress
 import com.telestash.device.DeviceFolder
 import com.telestash.device.DeviceMedia
+import com.telestash.gallery.GalleryHealth
 import com.telestash.ui.components.AppLoadingIndicator
+import com.telestash.ui.counted
 import com.telestash.ui.itemCount
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** Backup preferences, folder selection, maintenance, and account actions. */
 @Composable
 fun SettingsScreen(
     vm: AppViewModel,
@@ -189,17 +189,17 @@ private fun LazyListScope.backupSection(
     onOpenAppSettings: () -> Unit,
 ) {
     item {
-        SettingSwitch(
+        SettingsRow(
             label = "Back up my device",
             description = "Uploads the photos and videos in the chosen folders, then keeps new ones coming.",
             checked = autoBackup,
             onCheckedChange = { on ->
-                if (on && MediaPermissions.needsNotificationPermission()) onRequestNotificationPermission()
+                if (on) onRequestNotificationPermission()
                 vm.setAutoBackup(on, wifiOnly, chargingOnly)
             },
         )
     }
-    if (autoBackup && MediaPermissions.needsNotificationPermission()) {
+    if (autoBackup) {
         item {
             NotificationPermissionCard(
                 denied = notificationPermissionDenied,
@@ -209,7 +209,7 @@ private fun LazyListScope.backupSection(
         }
     }
     item {
-        SettingSwitch(
+        SettingsRow(
             label = "Wi-Fi only",
             description = "Saves your mobile data by uploading over unmetered connections.",
             checked = wifiOnly,
@@ -218,7 +218,7 @@ private fun LazyListScope.backupSection(
         )
     }
     item {
-        SettingSwitch(
+        SettingsRow(
             label = "Only while charging",
             description = "Backs up when plugged in — keeps the battery healthy on big uploads.",
             checked = chargingOnly,
@@ -227,7 +227,7 @@ private fun LazyListScope.backupSection(
         )
     }
     item {
-        SettingSwitch(
+        SettingsRow(
             label = "Upload new media instantly",
             description = "Starts the moment a new photo or video is detected, instead of on the schedule.",
             checked = instant,
@@ -273,7 +273,11 @@ private fun LazyListScope.foldersSection(
     }
     if (!autoBackup) {
         item {
-            HintText("Turn on backup above to choose folders.")
+            Text(
+                "Turn on backup above to choose folders.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     } else if (!hasMediaPermission) {
         item {
@@ -299,22 +303,26 @@ private fun LazyListScope.foldersSection(
         }
     } else {
         item {
-            FolderRow(
+            SettingsRow(
                 label = "All folders",
-                sub = "Everything on this device",
+                description = "Everything on this device",
                 enabled = autoBackup,
                 checked = allSelected,
+                switchStyle = false,
+                labelMaxLines = 1,
                 onCheckedChange = { checked ->
                     vm.setBackupFolders(if (checked) emptySet() else allFolders)
                 },
             )
         }
         items(deviceFolders, key = { it.name }) { folder ->
-            FolderRow(
+            SettingsRow(
                 label = folder.name,
-                sub = folder.countLabel(),
+                description = folder.countLabel(),
                 enabled = autoBackup,
                 checked = allSelected || folder.name in savedFolders,
+                switchStyle = false,
+                labelMaxLines = 1,
                 onCheckedChange = { checked ->
                     val updated =
                         if (allSelected) {
@@ -487,21 +495,13 @@ private fun SectionHeader(title: String) {
 }
 
 @Composable
-private fun HintText(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-}
-
-/** A settings row: label + optional description, trailing switch. */
-@Composable
-private fun SettingSwitch(
+private fun SettingsRow(
     label: String,
     description: String? = null,
     checked: Boolean,
     enabled: Boolean = true,
+    switchStyle: Boolean = true,
+    labelMaxLines: Int = Int.MAX_VALUE,
     onCheckedChange: (Boolean) -> Unit,
 ) {
     Row(
@@ -515,11 +515,11 @@ private fun SettingSwitch(
                     value = checked,
                     onValueChange = onCheckedChange,
                     enabled = enabled,
-                    role = Role.Switch,
+                    role = if (switchStyle) Role.Switch else Role.Checkbox,
                 ).padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
         Column(Modifier.weight(1f)) {
-            Text(label, style = MaterialTheme.typography.bodyLarge)
+            Text(label, style = MaterialTheme.typography.bodyLarge, maxLines = labelMaxLines)
             if (description != null) {
                 Text(
                     description,
@@ -529,56 +529,24 @@ private fun SettingSwitch(
             }
         }
         Spacer(Modifier.width(12.dp))
-        Switch(
-            checked = checked,
-            onCheckedChange = null,
-            enabled = enabled,
-            modifier = Modifier.clearAndSetSemantics {},
-        )
-    }
-}
-
-/** Folder row: name + count, trailing checkbox. */
-@Composable
-private fun FolderRow(
-    label: String,
-    sub: String,
-    enabled: Boolean,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .clip(MaterialTheme.shapes.large)
-                .background(MaterialTheme.colorScheme.surfaceContainerLow)
-                .toggleable(
-                    value = checked,
-                    onValueChange = onCheckedChange,
-                    enabled = enabled,
-                    role = Role.Checkbox,
-                ).padding(horizontal = 16.dp, vertical = 12.dp),
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(label, style = MaterialTheme.typography.bodyLarge, maxLines = 1)
-            Text(
-                sub,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+        if (switchStyle) {
+            Switch(
+                checked = checked,
+                onCheckedChange = null,
+                enabled = enabled,
+                modifier = Modifier.clearAndSetSemantics {},
+            )
+        } else {
+            Checkbox(
+                enabled = enabled,
+                checked = checked,
+                onCheckedChange = null,
+                modifier = Modifier.clearAndSetSemantics {},
             )
         }
-        Checkbox(
-            enabled = enabled,
-            checked = checked,
-            onCheckedChange = null,
-            modifier = Modifier.clearAndSetSemantics {},
-        )
     }
 }
 
-/** Duplicate-skipping preference, plus the opt-in advanced tools behind it. */
 private fun LazyListScope.mediaSection(
     vm: AppViewModel,
     dedupe: Boolean,
@@ -588,7 +556,7 @@ private fun LazyListScope.mediaSection(
 ) {
     item { SectionHeader("Photos") }
     item {
-        SettingSwitch(
+        SettingsRow(
             label = "Skip duplicate media",
             description = "Skips items with the same exact SHA-256 content and uploads only one copy.",
             checked = dedupe,
@@ -602,7 +570,7 @@ private fun LazyListScope.mediaSection(
     }
     if (!advancedOpen) return
     item {
-        SettingSwitch(
+        SettingsRow(
             label = "Check Saved Messages",
             description =
                 "Compares automatic main-library uploads with existing Saved Messages media; " +
@@ -653,12 +621,8 @@ private fun LazyListScope.accountSection(onLogout: () -> Unit) {
     }
 }
 
-/**
- * Finds exact SHA-256 duplicate files in the cloud gallery and offers to delete
- * the extras, keeping the oldest copy of each.
- */
 @Composable
-fun CleanupSection(vm: AppViewModel) {
+private fun CleanupSection(vm: AppViewModel) {
     val scope = rememberCoroutineScope()
     var scanning by remember { mutableStateOf(false) }
     var cleaning by remember { mutableStateOf(false) }
@@ -677,8 +641,8 @@ fun CleanupSection(vm: AppViewModel) {
         if (scanning) {
             AppLoadingIndicator(size = 24.dp)
         } else {
-            CleanupScanButton(
-                busy = cleaning,
+            TextButton(
+                enabled = !cleaning,
                 onClick = {
                     scanning = true
                     cleaning = false
@@ -696,7 +660,7 @@ fun CleanupSection(vm: AppViewModel) {
                         }
                     }
                 },
-            )
+            ) { Text("Scan now") }
             if (!cleaning && (health?.removableCount ?: 0) > 0) {
                 TextButton(onClick = { confirmDelete = true }) { Text("Remove") }
             }
@@ -736,17 +700,9 @@ private fun cleanupSummary(
         health == null -> "Finds exact SHA-256 duplicate files and removes extras from Telegram."
         health.removableCount == 0 -> "Gallery is clean: no exact SHA-256 duplicates found."
         else ->
-            "Found ${duplicateCount(health.removableCount)} in " +
-                "${groupCount(health.duplicateGroups.size)}. The oldest copy of each is kept."
+            "Found ${counted(health.removableCount, "exact SHA-256 duplicate", "exact SHA-256 duplicates")} in " +
+                "${counted(health.duplicateGroups.size, "group", "groups")}. The oldest copy of each is kept."
     }
-
-@Composable
-private fun CleanupScanButton(
-    busy: Boolean,
-    onClick: () -> Unit,
-) = TextButton(onClick = onClick, enabled = !busy) {
-    Text("Scan now")
-}
 
 @Composable
 private fun CleanupConfirmDialog(
@@ -755,7 +711,7 @@ private fun CleanupConfirmDialog(
     onDismiss: () -> Unit,
 ) = AlertDialog(
     onDismissRequest = onDismiss,
-    title = { Text(if (removalCount == 1) "Remove 1 item?" else "Remove $removalCount items?") },
+    title = { Text("Remove ${counted(removalCount, "item", "items")}?") },
     text = {
         Text(
             "This permanently deletes them from your Telegram cloud. " +
@@ -767,8 +723,3 @@ private fun CleanupConfirmDialog(
     },
     dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
 )
-
-private fun duplicateCount(count: Int): String =
-    if (count == 1) "1 exact SHA-256 duplicate" else "$count exact SHA-256 duplicates"
-
-private fun groupCount(count: Int): String = if (count == 1) "1 group" else "$count groups"

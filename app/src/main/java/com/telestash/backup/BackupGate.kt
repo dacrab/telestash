@@ -13,7 +13,6 @@ import kotlinx.coroutines.flow.first
  * bypass the gate; WorkManager enforces the same constraints natively.
  */
 object BackupGate {
-    /** Reads the stored preferences and reports why an implicit upload must wait, or null. */
     suspend fun isBlocked(
         context: Context,
         settings: SettingsRepository,
@@ -34,16 +33,15 @@ object BackupGate {
         return null
     }
 
-    /** Unknown network state is treated as metered, so we wait rather than guess. */
+    // Unknown network state is treated as metered, so we wait rather than guess.
     private fun isUnmetered(context: Context): Boolean {
-        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return false
+        val cm = context.getSystemService(ConnectivityManager::class.java) ?: return false
         val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return false
         return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
     }
 
-    /** Likewise an unavailable battery service is not evidence of charging. */
     private fun isCharging(context: Context): Boolean {
-        val bm = context.getSystemService(Context.BATTERY_SERVICE) as? BatteryManager ?: return false
+        val bm = context.getSystemService(BatteryManager::class.java) ?: return false
         return bm.isCharging
     }
 }

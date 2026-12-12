@@ -34,8 +34,6 @@ data class StashItem(
     val localPath: String?,
     /** MediaStore uri of the device original, if this item is an auto-backup of it. */
     val deviceUri: String? = null,
-    /** SHA-256 hex of the device original; set only for device backups. */
-    val contentHash: String? = null,
     /** TDLib thumbnail file id for cheap grid previews; 0 = none. */
     val thumbFileId: Int = 0,
     /** TDLib minithumbnail JPEG bytes for an instant placeholder; null if none. */

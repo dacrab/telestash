@@ -1,5 +1,3 @@
-@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
-
 package com.telestash.ui.albums
 
 import androidx.compose.foundation.layout.Arrangement
@@ -41,7 +39,6 @@ import com.telestash.ui.components.AppLoadingIndicator
 import com.telestash.ui.components.IconTile
 import com.telestash.ui.itemCount
 
-/** The Albums tab: tonal cards per topic with live photo counts, or a hint. */
 @Composable
 fun AlbumsScreen(
     albums: List<AlbumEntity>,

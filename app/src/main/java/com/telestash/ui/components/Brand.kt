@@ -14,19 +14,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.telestash.R
 
 /** The same flat archive mark as the launcher icon, on a solid accent tile. */
 @Composable
-fun BrandMark(
-    modifier: Modifier = Modifier,
-    size: Dp = 32.dp,
-) {
+private fun BrandMark() {
     Box(
-        modifier
-            .size(size)
+        Modifier
+            .size(32.dp)
             .background(MaterialTheme.colorScheme.primary, MaterialTheme.shapes.small),
     ) {
         Image(

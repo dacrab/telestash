@@ -48,6 +48,18 @@ class SettingsRepository(
             emit(emptyPreferences())
         }
 
+    private fun <T> preference(
+        key: Preferences.Key<T>,
+        default: T,
+    ): Flow<T> = data.map { it[key] ?: default }
+
+    private suspend fun <T> set(
+        key: Preferences.Key<T>,
+        value: T,
+    ) {
+        store.edit { it[key] = value }
+    }
+
     /** Reads the stored api_id/api_hash once; unset values come back as 0 and "". */
     suspend fun credentialsOnce(): Pair<Int, String> =
         data.first().let { (it[Keys.API_ID] ?: 0) to (it[Keys.API_HASH] ?: "") }
@@ -62,36 +74,27 @@ class SettingsRepository(
         }
     }
 
-    val autoBackup: Flow<Boolean> = data.map { it[Keys.AUTO_BACKUP] ?: false }
-    val wifiOnly: Flow<Boolean> = data.map { it[Keys.WIFI_ONLY] ?: true }
-    val chargingOnly: Flow<Boolean> = data.map { it[Keys.CHARGING_ONLY] ?: false }
+    val autoBackup: Flow<Boolean> = preference(Keys.AUTO_BACKUP, false)
+    val wifiOnly: Flow<Boolean> = preference(Keys.WIFI_ONLY, true)
+    val chargingOnly: Flow<Boolean> = preference(Keys.CHARGING_ONLY, false)
 
     /** Empty means "every folder", which is the default on a fresh install. */
-    val backupFolders: Flow<Set<String>> = data.map { it[Keys.BACKUP_FOLDERS] ?: emptySet() }
+    val backupFolders: Flow<Set<String>> = preference(Keys.BACKUP_FOLDERS, emptySet())
 
-    suspend fun setBackupFolders(folders: Set<String>) {
-        store.edit { it[Keys.BACKUP_FOLDERS] = folders }
-    }
+    suspend fun setBackupFolders(folders: Set<String>) = set(Keys.BACKUP_FOLDERS, folders)
 
-    val dedupeEnabled: Flow<Boolean> = data.map { it[Keys.DEDUPE] ?: true }
+    val dedupeEnabled: Flow<Boolean> = preference(Keys.DEDUPE, true)
 
     /** Upload newly detected media immediately instead of waiting for the periodic pass. */
-    val instantUpload: Flow<Boolean> = data.map { it[Keys.INSTANT_UPLOAD] ?: false }
+    val instantUpload: Flow<Boolean> = preference(Keys.INSTANT_UPLOAD, false)
 
-    suspend fun setInstantUpload(enabled: Boolean) {
-        store.edit { it[Keys.INSTANT_UPLOAD] = enabled }
-    }
+    suspend fun setInstantUpload(enabled: Boolean) = set(Keys.INSTANT_UPLOAD, enabled)
 
-    suspend fun setDedupeEnabled(enabled: Boolean) {
-        store.edit { it[Keys.DEDUPE] = enabled }
-    }
+    suspend fun setDedupeEnabled(enabled: Boolean) = set(Keys.DEDUPE, enabled)
 
-    val remoteDedupeEnabled: Flow<Boolean> =
-        data.map { it[Keys.REMOTE_DEDUPE] ?: false }
+    val remoteDedupeEnabled: Flow<Boolean> = preference(Keys.REMOTE_DEDUPE, false)
 
-    suspend fun setRemoteDedupeEnabled(enabled: Boolean) {
-        store.edit { it[Keys.REMOTE_DEDUPE] = enabled }
-    }
+    suspend fun setRemoteDedupeEnabled(enabled: Boolean) = set(Keys.REMOTE_DEDUPE, enabled)
 
     /** Newest/oldest message ids captured by the last full gallery sync. */
     suspend fun lastSyncedNewestId(): Long = data.first()[Keys.SYNC_NEWEST] ?: 0L
@@ -117,9 +120,7 @@ class SettingsRepository(
 
     suspend fun telegramUserId(): Long = data.first()[Keys.TELEGRAM_USER_ID] ?: 0L
 
-    suspend fun setTelegramUserId(userId: Long) {
-        store.edit { it[Keys.TELEGRAM_USER_ID] = userId }
-    }
+    suspend fun setTelegramUserId(userId: Long) = set(Keys.TELEGRAM_USER_ID, userId)
 
     /** Writes the three backup toggles in one edit, so they commit together. */
     suspend fun setBackupPreferences(

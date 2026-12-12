@@ -43,16 +43,9 @@ import androidx.compose.ui.unit.dp
 import com.telestash.AppViewModel
 import com.telestash.GalleryUi
 
-/** Corner radius of the floating navigation pill. */
 private val NavPillShape = RoundedCornerShape(28.dp)
 
-class TopBarActions(
-    val onCancelSelection: () -> Unit,
-    val onSelectAll: () -> Unit,
-    val onBack: () -> Unit,
-)
-
-/** Floating expressive navigation pill with icon-only inactive destinations. */
+/** Floating expressive navigation pill. */
 @Composable
 fun BottomNav(
     selected: Int,
@@ -98,7 +91,6 @@ private fun NavItem(
     )
 }
 
-/** Picks the top bar that matches the current navigation state. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TopBars(
@@ -106,15 +98,17 @@ fun TopBars(
     gallery: GalleryUi,
     albumName: String?,
     inAlbum: Boolean,
-    actions: TopBarActions,
+    onCancelSelection: () -> Unit,
+    onSelectAll: () -> Unit,
+    onBack: () -> Unit,
     scrollBehavior: TopAppBarScrollBehavior,
 ) {
     when {
         gallery.selected != null ->
             SelectionTopBar(
                 count = gallery.selected.size,
-                onCancel = actions.onCancelSelection,
-                onSelectAll = actions.onSelectAll,
+                onCancel = onCancelSelection,
+                onSelectAll = onSelectAll,
             )
 
         selectedTab == AppViewModel.TAB_SETTINGS ->
@@ -123,7 +117,7 @@ fun TopBars(
                     Text("Settings", Modifier.semantics { heading() })
                 },
                 navigationIcon = {
-                    IconButton(onClick = actions.onBack) {
+                    IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back to library")
                     }
                 },
@@ -135,7 +129,7 @@ fun TopBars(
                     Text(albumName ?: "Album", Modifier.semantics { heading() })
                 },
                 navigationIcon = {
-                    IconButton(onClick = actions.onBack) {
+                    IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back to albums")
                     }
                 },
@@ -171,11 +165,7 @@ private fun librarySubtitle(gallery: GalleryUi): String =
 
 private fun albumSubtitle(gallery: GalleryUi): String {
     val count = gallery.albums.size
-    return when {
-        count == 0 -> "No albums yet"
-        count == 1 -> "1 album"
-        else -> "$count albums"
-    }
+    return if (count == 0) "No albums yet" else counted(count, "album", "albums")
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -207,7 +197,6 @@ private fun SelectionTopBar(
     )
 }
 
-/** Bulk actions for the current selection. */
 @Composable
 fun SelectionToolbar(
     count: Int,

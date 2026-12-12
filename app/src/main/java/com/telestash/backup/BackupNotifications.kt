@@ -8,11 +8,11 @@ import androidx.core.app.NotificationCompat
 
 /** Notification for the background backup pass, shown while the worker runs. */
 object BackupNotifications {
-    const val CHANNEL_ID = "telestash-backup"
+    private const val CHANNEL_ID = "telestash-backup"
     const val NOTIFICATION_ID = 1
 
     fun ensureChannel(context: Context) {
-        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val nm = context.getSystemService(NotificationManager::class.java) ?: return
         nm.createNotificationChannel(
             NotificationChannel(CHANNEL_ID, "Backup", NotificationManager.IMPORTANCE_LOW).apply {
                 setShowBadge(false)

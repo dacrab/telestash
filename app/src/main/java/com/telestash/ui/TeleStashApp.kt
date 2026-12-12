@@ -80,7 +80,10 @@ fun TeleStashApp(
 
     LaunchedEffect(vm) { vm.toasts.collect { snackbar.showSnackbar(it) } }
 
-    val chrome = appChrome(isReady, selecting, selectedTab, inAlbum)
+    val onSettings = selectedTab == AppViewModel.TAB_SETTINGS
+    val showNav = isReady && !selecting
+    val showFab = isReady && !selecting && !onSettings
+    val handleBack = isReady && (selecting || inAlbum || onSettings)
     // One shared scroll behavior keeps the flexible headers collapsing with the
     // grid; reset it whenever the destination changes so each screen starts tall.
     val topBarState = rememberTopAppBarState()
@@ -91,7 +94,7 @@ fun TeleStashApp(
     }
 
     // System back unwinds one layer at a time before leaving the app.
-    BackHandler(enabled = chrome.handleBack) {
+    BackHandler(enabled = handleBack) {
         when {
             selecting -> vm.exitSelectionMode()
             inAlbum -> vm.closeTopic()
@@ -108,7 +111,15 @@ fun TeleStashApp(
                     gallery = gallery,
                     albumName = gallery.albums.find { it.topicId == openTopicId }?.name,
                     inAlbum = inAlbum,
-                    actions = topBarActions(vm, photos, selectedTab),
+                    onCancelSelection = vm::exitSelectionMode,
+                    onSelectAll = { vm.selectAll(snapshotPhotos(photos)) },
+                    onBack = {
+                        if (onSettings) {
+                            vm.selectTab(AppViewModel.TAB_PHOTOS)
+                        } else {
+                            vm.closeTopic()
+                        }
+                    },
                     scrollBehavior = topBarScroll,
                 )
             }
@@ -125,11 +136,11 @@ fun TeleStashApp(
                         },
                     )
 
-                chrome.showNav -> BottomNav(selected = selectedTab, onSelect = vm::selectTab)
+                showNav -> BottomNav(selected = selectedTab, onSelect = vm::selectTab)
             }
         },
         floatingActionButton = {
-            if (chrome.showFab) {
+            if (showFab) {
                 AppFab(
                     vm = vm,
                     selectedTab = selectedTab,
@@ -171,7 +182,6 @@ fun TeleStashApp(
     )
 }
 
-/** The screen shown while not signed in yet. */
 @Composable
 private fun AuthGate(
     vm: AppViewModel,
@@ -193,7 +203,6 @@ private fun AuthGate(
     }
 }
 
-/** Content of the tab the user selected. */
 @Composable
 private fun TabContent(
     vm: AppViewModel,
@@ -208,43 +217,30 @@ private fun TabContent(
     onNewAlbum: () -> Unit,
     onLogout: () -> Unit,
 ) {
-    when (selectedTab) {
-        AppViewModel.TAB_SETTINGS ->
+    when {
+        selectedTab == AppViewModel.TAB_SETTINGS ->
             SettingsScreen(vm = vm, padding = padding, onLogout = onLogout)
 
-        AppViewModel.TAB_ALBUMS ->
-            // An open album shows the same timeline, scoped to its topic id.
-            if (openTopicId != 0L) {
-                GalleryScreen(
-                    vm = vm,
-                    gallery = gallery,
-                    photos = photos,
-                    selectedTab = selectedTab,
-                    openTopicId = openTopicId,
-                    padding = padding,
-                    topBarScroll = topBarScroll,
-                    onItemClick = onOpenViewer,
-                )
-            } else {
-                AlbumsScreen(
-                    albums = gallery.albums,
-                    counts = remember(albumCounts) { albumCounts.orEmpty().associate { it.topicId to it.count } },
-                    countsLoaded = albumCounts != null,
-                    isLoading = gallery.syncing,
-                    padding = padding,
-                    topBarScroll = topBarScroll,
-                    onOpen = vm::openTopic,
-                    onNewAlbum = onNewAlbum,
-                )
-            }
+        selectedTab == AppViewModel.TAB_ALBUMS && openTopicId == 0L ->
+            AlbumsScreen(
+                albums = gallery.albums,
+                counts = remember(albumCounts) { albumCounts.orEmpty().associate { it.topicId to it.count } },
+                countsLoaded = albumCounts != null,
+                isLoading = gallery.syncing,
+                padding = padding,
+                topBarScroll = topBarScroll,
+                onOpen = vm::openTopic,
+                onNewAlbum = onNewAlbum,
+            )
 
+        // An open album shows the same timeline, scoped to its topic id.
         else ->
             GalleryScreen(
                 vm = vm,
                 gallery = gallery,
                 photos = photos,
                 selectedTab = selectedTab,
-                openTopicId = 0L,
+                openTopicId = if (selectedTab == AppViewModel.TAB_ALBUMS) openTopicId else 0L,
                 padding = padding,
                 topBarScroll = topBarScroll,
                 onItemClick = onOpenViewer,
@@ -252,7 +248,6 @@ private fun TabContent(
     }
 }
 
-/** The context-aware FAB that swaps by tab. */
 @Composable
 private fun AppFab(
     vm: AppViewModel,
@@ -315,41 +310,3 @@ private fun UploadFab(
         text = { Text(if (inAlbum) "Add from device" else "Add media") },
     )
 }
-
-/** Which chrome is visible in the current navigation state. */
-private data class AppChrome(
-    val showNav: Boolean,
-    val showFab: Boolean,
-    val handleBack: Boolean,
-)
-
-private fun appChrome(
-    isReady: Boolean,
-    selecting: Boolean,
-    selectedTab: Int,
-    inAlbum: Boolean,
-): AppChrome {
-    val onSettings = selectedTab == AppViewModel.TAB_SETTINGS
-    return AppChrome(
-        showNav = isReady && !selecting,
-        showFab = isReady && !selecting && !onSettings,
-        handleBack = isReady && (selecting || inAlbum || onSettings),
-    )
-}
-
-@Composable
-private fun topBarActions(
-    vm: AppViewModel,
-    photos: LazyPagingItems<TimelineRow>,
-    selectedTab: Int,
-) = TopBarActions(
-    onCancelSelection = vm::exitSelectionMode,
-    onSelectAll = { vm.selectAll(snapshotPhotos(photos)) },
-    onBack = {
-        if (selectedTab == AppViewModel.TAB_SETTINGS) {
-            vm.selectTab(AppViewModel.TAB_PHOTOS)
-        } else {
-            vm.closeTopic()
-        }
-    },
-)

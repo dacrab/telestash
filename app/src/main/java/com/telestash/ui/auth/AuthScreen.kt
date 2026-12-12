@@ -8,16 +8,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -47,6 +43,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.telestash.AppViewModel
 import com.telestash.AuthUi
 import com.telestash.ui.components.BrandHeader
+import com.telestash.ui.components.BusyButton
 import kotlinx.coroutines.delay
 import kotlin.math.ceil
 
@@ -61,7 +58,6 @@ private fun sanitizePhone(input: String): String =
 /** Shortest plausible E.164 number, so "Continue" only enables on real input. */
 private fun String.isSubmitable(): Boolean = length >= MIN_PHONE_DIGITS
 
-/** Telegram login steps with a branded header and a visible way to go back. */
 @Composable
 fun AuthScreen(
     vm: AppViewModel,
@@ -112,7 +108,6 @@ fun AuthScreen(
     }
 }
 
-/** Inline error text under the active step's fields, if any. */
 @Composable
 private fun ErrorText(error: String?) {
     if (error != null) {
@@ -159,19 +154,13 @@ private fun PhoneStep(
     )
     ErrorText(error)
     Spacer(Modifier.height(16.dp))
-    Button(
+    BusyButton(
         onClick = { vm.submitPhone(phone) },
         enabled = phone.isSubmitable() && !busy,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        if (busy) {
-            CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-            Spacer(Modifier.width(8.dp))
-            Text("Sending…")
-        } else {
-            Text("Continue")
-        }
-    }
+        busy = busy,
+        busyText = "Sending…",
+        idleText = "Continue",
+    )
     Spacer(Modifier.height(8.dp))
     Text(
         "A code arrives in your Telegram app or by SMS.",
@@ -245,19 +234,13 @@ private fun CodeStep(
     )
     ErrorText(error)
     Spacer(Modifier.height(16.dp))
-    Button(
+    BusyButton(
         onClick = { vm.submitCode(digits) },
         enabled = digits.isNotBlank() && !busy,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        if (busy) {
-            CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-            Spacer(Modifier.width(8.dp))
-            Text("Checking…")
-        } else {
-            Text("Verify")
-        }
-    }
+        busy = busy,
+        busyText = "Checking…",
+        idleText = "Verify",
+    )
     Spacer(Modifier.height(8.dp))
     TextButton(
         enabled = resendIn == 0L && !busy,
@@ -313,19 +296,13 @@ private fun PasswordStep(
     )
     ErrorText(error)
     Spacer(Modifier.height(16.dp))
-    Button(
+    BusyButton(
         onClick = { vm.submitPassword(pw) },
         enabled = pw.isNotBlank() && !busy,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        if (busy) {
-            CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-            Spacer(Modifier.width(8.dp))
-            Text("Unlocking…")
-        } else {
-            Text("Unlock")
-        }
-    }
+        busy = busy,
+        busyText = "Unlocking…",
+        idleText = "Unlock",
+    )
 }
 
 @Composable
@@ -346,17 +323,11 @@ private fun RegistrationStep(
     )
     ErrorText(error)
     Spacer(Modifier.height(16.dp))
-    Button(
+    BusyButton(
         onClick = { vm.submitRegistration(name) },
         enabled = name.isNotBlank() && !busy,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        if (busy) {
-            CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-            Spacer(Modifier.width(8.dp))
-            Text("Creating…")
-        } else {
-            Text("Create account")
-        }
-    }
+        busy = busy,
+        busyText = "Creating…",
+        idleText = "Create account",
+    )
 }

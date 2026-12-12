@@ -1,8 +1,10 @@
-package com.telestash
+package com.telestash.gallery
 
+import com.telestash.GalleryUi
 import com.telestash.data.AlbumEntity
 import com.telestash.data.ItemDao
 import com.telestash.data.ItemEntity
+import com.telestash.device.MediaStoreSaver
 import com.telestash.model.StashItem
 import com.telestash.model.messageToEntity
 import com.telestash.model.toStashItem
@@ -46,8 +48,7 @@ internal class SelectionCoordinator(
             val topicId = newAlbumName?.let { c.createAlbumTopic(it) } ?: albumTopicId
             val moved = c.moveToTopic(selected.toLongArray(), topicId)
             val accountId = c.currentUserId()
-            dao.deleteByIds(selected.toList())
-            dao.deleteRemoteMediaByMessageIds(accountId, selected.toList())
+            dao.deleteLocal(accountId, selected.toList())
             indexRemote(moved, topicId)
             upsertRemote(moved.mapNotNull { messageToEntity(it, topicId = topicId) })
             if (newAlbumName != null) {
@@ -56,7 +57,7 @@ internal class SelectionCoordinator(
                 )
             }
             toast("Moved to album")
-            exitSelectionMode()
+            finishSelection(selected)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -84,13 +85,21 @@ internal class SelectionCoordinator(
         gallery.update { it.copy(selected = null) }
     }
 
+    // Only the ids an operation handled leave the selection; anything the user
+    // selected while it ran stays selected.
+    private fun finishSelection(handled: Set<Long>) {
+        gallery.update { current ->
+            val selected = current.selected ?: return@update current
+            current.copy(selected = (selected - handled).takeIf { it.isNotEmpty() })
+        }
+    }
+
     fun selectAll(loaded: List<StashItem>) {
         val ids = loaded.mapTo(mutableSetOf()) { it.messageId }
         gallery.update { it.copy(selected = ids.takeIf { set -> set.isNotEmpty() }) }
         if (ids.isNotEmpty()) toast("Selected ${ids.size} loaded items")
     }
 
-    /** The current selection resolved to items, or empty when nothing is selected. */
     private suspend fun selectedItems(): List<StashItem> {
         val ids = gallery.value.selected ?: return emptyList()
         if (ids.isEmpty()) return emptyList()
@@ -112,7 +121,7 @@ internal class SelectionCoordinator(
                 else -> "Saved $saved of ${items.size} items to gallery"
             },
         )
-        if (failed == 0) exitSelectionMode()
+        if (failed == 0) finishSelection(items.mapTo(mutableSetOf()) { it.messageId })
     }
 
     private suspend fun downloadOne(
@@ -133,26 +142,20 @@ internal class SelectionCoordinator(
         if (items.isEmpty()) return
         val c = client() ?: return
         try {
-            deleteRemote(c, items)
-            val ids = items.map { it.messageId }
             val accountId = c.currentUserId()
-            dao.deleteByIds(ids)
-            dao.deleteRemoteMediaByMessageIds(accountId, ids)
+            // Local rows go as each remote group succeeds, so a partial failure
+            // can't leave ghost rows pointing at deleted messages.
+            items.groupBy { it.chatId }.forEach { (chatId, group) ->
+                val ids = group.map { it.messageId }
+                c.deleteMessages(chatId, ids)
+                dao.deleteLocal(accountId, ids)
+            }
             toast(if (items.size == 1) "Deleted" else "Deleted ${items.size} items")
-            exitSelectionMode()
+            finishSelection(items.mapTo(mutableSetOf()) { it.messageId })
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             toast("Delete failed: ${e.message}")
-        }
-    }
-
-    private suspend fun deleteRemote(
-        c: TgClient,
-        items: List<StashItem>,
-    ) {
-        items.groupBy { it.chatId }.forEach { (chatId, group) ->
-            c.deleteMessages(chatId, group.map { it.messageId })
         }
     }
 }

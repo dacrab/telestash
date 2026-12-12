@@ -30,8 +30,13 @@ import com.telestash.AppViewModel
 import com.telestash.data.AlbumEntity
 
 private const val MAX_ALBUM_NAME = 64
+private const val DUPLICATE_ALBUM_ERROR = "An album with this name already exists."
 
-/** Prompts for a new album name, rejecting blanks and duplicates. */
+private fun hasDuplicateAlbumName(
+    name: String,
+    albums: List<AlbumEntity>,
+): Boolean = name.isNotBlank() && albums.any { it.name.equals(name, ignoreCase = true) }
+
 @Composable
 fun NewAlbumDialog(
     vm: AppViewModel,
@@ -40,7 +45,7 @@ fun NewAlbumDialog(
 ) {
     var name by remember { mutableStateOf("") }
     val trimmed = name.trim()
-    val duplicate = albums.any { it.name.equals(trimmed, ignoreCase = true) }
+    val duplicate = hasDuplicateAlbumName(trimmed, albums)
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("New album") },
@@ -53,7 +58,7 @@ fun NewAlbumDialog(
                     isError = trimmed.isNotBlank() && duplicate,
                     supportingText = {
                         if (trimmed.isNotBlank() && duplicate) {
-                            Text("An album with this name already exists.")
+                            Text(DUPLICATE_ALBUM_ERROR)
                         }
                     },
                     singleLine = true,
@@ -80,7 +85,6 @@ fun NewAlbumDialog(
     )
 }
 
-/** Moves the current selection into an existing album or a newly named one. */
 @Composable
 fun AddToAlbumDialog(
     vm: AppViewModel,
@@ -189,7 +193,7 @@ private fun NewAlbumNameField(
         supportingText = {
             Text(
                 if (destination.isDuplicateName) {
-                    "An album with this name already exists."
+                    DUPLICATE_ALBUM_ERROR
                 } else {
                     destination.destinationText
                 },
@@ -217,8 +221,7 @@ private class AlbumDestination(
     val newAlbumName: String? = if (existingName == null && newName.isNotBlank()) newName else null
     val existingTopicId: Long = selectedId ?: 0L
 
-    val isDuplicateName: Boolean =
-        newName.isNotBlank() && albums.any { it.name.equals(newName, ignoreCase = true) }
+    val isDuplicateName: Boolean = hasDuplicateAlbumName(newName, albums)
 
     val isValid: Boolean =
         when {
@@ -226,7 +229,6 @@ private class AlbumDestination(
             else -> newName.isNotBlank() && !isDuplicateName
         }
 
-    /** "from \"Family\"", "from this album", or "from your main library". */
     val sourceText: String =
         when {
             sourceName != null -> "from \"$sourceName\""

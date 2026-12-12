@@ -18,34 +18,29 @@ import com.telestash.ui.gallery.PhotoViewerDialog
 import com.telestash.ui.gallery.TimelineRow
 import com.telestash.ui.gallery.snapshotPhotos
 
-/** A destructive action awaiting confirmation. */
+/** A destructive action awaiting confirmation; null means none pending. */
 @Stable
 sealed interface DialogState {
-    data object None : DialogState
-
-    /** Delete the single item the viewer is showing. */
     data class DeleteItem(
         val item: StashItem,
     ) : DialogState
 
-    /** Delete the current multi-selection. */
     data class DeleteSelection(
         val count: Int,
     ) : DialogState
 }
 
-/** Which overlays are showing. */
 @Stable
 class DialogHostState {
     var viewer by mutableStateOf<StashItem?>(null)
-    var pendingDelete by mutableStateOf<DialogState>(DialogState.None)
+    var pendingDelete by mutableStateOf<DialogState?>(null)
     var confirmLogout by mutableStateOf(false)
     var showNewAlbum by mutableStateOf(false)
     var showAddToAlbum by mutableStateOf(false)
 
     fun closeAll() {
         viewer = null
-        pendingDelete = DialogState.None
+        pendingDelete = null
         confirmLogout = false
         showNewAlbum = false
         showAddToAlbum = false
@@ -75,7 +70,7 @@ fun DialogHost(
             initialIndex = if (index >= 0) index else 0,
             onDownload = vm::download,
             onDelete = { item ->
-                if (!selectionActive && dialogs.pendingDelete is DialogState.None) {
+                if (!selectionActive && dialogs.pendingDelete == null) {
                     dialogs.pendingDelete = DialogState.DeleteItem(item)
                 }
             },
@@ -84,7 +79,7 @@ fun DialogHost(
     }
 
     when (val request = dialogs.pendingDelete) {
-        DialogState.None -> Unit
+        null -> Unit
         is DialogState.DeleteItem ->
             DeleteConfirmDialog(
                 count = 1,
@@ -92,7 +87,7 @@ fun DialogHost(
                     vm.delete(request.item)
                     dialogs.closeAll()
                 },
-                onDismiss = { dialogs.pendingDelete = DialogState.None },
+                onDismiss = { dialogs.pendingDelete = null },
             )
         is DialogState.DeleteSelection ->
             DeleteConfirmDialog(
@@ -101,7 +96,7 @@ fun DialogHost(
                     vm.deleteSelected()
                     dialogs.closeAll()
                 },
-                onDismiss = { dialogs.pendingDelete = DialogState.None },
+                onDismiss = { dialogs.pendingDelete = null },
             )
     }
 

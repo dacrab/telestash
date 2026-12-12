@@ -1,4 +1,4 @@
-package com.telestash
+package com.telestash.device
 
 import android.content.ContentResolver
 import android.content.ContentValues
@@ -8,13 +8,11 @@ import android.provider.MediaStore
 import android.util.Log
 import com.telestash.data.ItemDao
 import com.telestash.data.UploadedEntity
-import com.telestash.device.DeviceMedia
 import com.telestash.util.FileTypes
 import com.telestash.util.Hashing
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.security.MessageDigest
 
 /** Writes downloaded media into the device gallery via MediaStore. */
 internal class MediaStoreSaver(
@@ -79,13 +77,10 @@ internal class MediaStoreSaver(
         resolver: ContentResolver,
         uri: Uri,
         source: File,
-    ): String {
-        val digest = MessageDigest.getInstance("SHA-256")
+    ): String =
         resolver.openOutputStream(uri)?.use { output ->
-            source.inputStream().use { input -> Hashing.copy(input, output, digest) }
+            source.inputStream().use { input -> Hashing.sha256(input, output) }
         } ?: error("Could not open output stream")
-        return Hashing.hex(digest.digest())
-    }
 
     private fun publish(
         resolver: ContentResolver,

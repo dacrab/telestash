@@ -53,14 +53,14 @@ class TdException(
         }
 
     companion object {
-        const val CODE_FLOOD_WAIT = 429
-        const val CODE_FLOOD_PREMIUM_WAIT = 420
+        private const val CODE_FLOOD_WAIT = 429
+        private const val CODE_FLOOD_PREMIUM_WAIT = 420
 
         /** Not a server error: this app stopped waiting for a response. */
-        const val LOCAL_TIMED_OUT = -1
+        internal const val LOCAL_TIMED_OUT = -1
 
         /** Not a server error: TDLib had not yet loaded what the request needs. */
-        const val LOCAL_UNAVAILABLE = -2
+        internal const val LOCAL_UNAVAILABLE = -2
 
         /** Covers `FLOOD_WAIT_42`, `FLOOD_PREMIUM_WAIT_42` and `retry after 42`. */
         private val FLOOD_WAIT_SECONDS = Regex("""(?:FLOOD_PREMIUM_WAIT|FLOOD_WAIT|retry after )_?(\d+)""")
@@ -171,7 +171,7 @@ class TgClient private constructor(
     @Volatile private var cachedChatId = 0L
     private val sendMutex = Mutex()
 
-    internal val native: Client =
+    private val native: Client =
         Client.create(
             // tryEmit, not scope.launch { emit }: a progress flood would otherwise
             // spawn one coroutine per update and race concurrent sends into the flow.
@@ -283,7 +283,7 @@ class TgClient private constructor(
             ?: throw TdException(TdException.LOCAL_UNAVAILABLE, "my_id option is unavailable")
 
     /** Id of your own Saved Messages chat, resolved (and cached) on first use. */
-    suspend fun savedMessagesChatId(): Long {
+    private suspend fun savedMessagesChatId(): Long {
         if (cachedChatId != 0L) return cachedChatId
         cachedChatId = send(TdApi.CreatePrivateChat(currentUserId(), true)).id
         return cachedChatId
@@ -297,24 +297,20 @@ class TgClient private constructor(
     suspend fun createAlbumTopic(albumName: String): Long {
         val topicId = System.currentTimeMillis()
         sendMutex.withLock {
-            withSendOutcomeCollector { collector ->
-                val sent =
-                    send(
-                        TdApi.SendMessage(
-                            savedMessagesChatId(),
-                            TdApi.MessageTopicSavedMessages(topicId),
-                            null,
-                            null,
-                            null,
-                            TdApi.InputMessageText(
-                                TdApi.FormattedText("$ALBUM_CAPTION_PREFIX$albumName", arrayOf()),
-                                null,
-                                false,
-                            ),
-                        ),
-                    )
-                collector.await(sent.id)
-            }
+            sendAndAwait(
+                TdApi.SendMessage(
+                    savedMessagesChatId(),
+                    TdApi.MessageTopicSavedMessages(topicId),
+                    null,
+                    null,
+                    null,
+                    TdApi.InputMessageText(
+                        TdApi.FormattedText("$ALBUM_CAPTION_PREFIX$albumName", arrayOf()),
+                        null,
+                        false,
+                    ),
+                ),
+            )
         }
         return topicId
     }
@@ -334,7 +330,6 @@ class TgClient private constructor(
                     .filterIsInstance<TdApi.UpdateSavedMessagesTopic>()
                     .collect {
                         collected[it.topic.id] = it.topic
-                        // Each arrival restarts the quiet-period clock below.
                         lastArrival.set(System.currentTimeMillis())
                     }
             }
@@ -372,23 +367,26 @@ class TgClient private constructor(
     ): TdApi.Message =
         sendMutex.withLock {
             val topic = if (topicId > 0) TdApi.MessageTopicSavedMessages(topicId) else null
-            withSendOutcomeCollector { collector ->
-                val sent =
-                    send(
-                        TdApi.SendMessage(
-                            savedMessagesChatId(),
-                            topic,
-                            null,
-                            null,
-                            null,
-                            TdApi.InputMessageDocument(
-                                TdApi.InputDocument(TdApi.InputFileLocal(path), null, false),
-                                TdApi.FormattedText("telestash:$fileName", arrayOf()),
-                            ),
-                        ),
-                    )
-                collector.await(sent.id)
-            }
+            sendAndAwait(
+                TdApi.SendMessage(
+                    savedMessagesChatId(),
+                    topic,
+                    null,
+                    null,
+                    null,
+                    TdApi.InputMessageDocument(
+                        TdApi.InputDocument(TdApi.InputFileLocal(path), null, false),
+                        TdApi.FormattedText("telestash:$fileName", arrayOf()),
+                    ),
+                ),
+            )
+        }
+
+    /** Sends [message] and returns it once the server confirms the send. */
+    private suspend fun sendAndAwait(message: TdApi.SendMessage): TdApi.Message =
+        withSendOutcomeCollector { collector ->
+            val sent = send(message)
+            collector.await(sent.id)
         }
 
     private sealed interface SendEvent {

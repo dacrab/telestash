@@ -88,9 +88,8 @@ private val Dark =
     )
 
 /** Nested radii: controls 8, cards 16, panels 20. */
-val AppShapes =
+private val AppShapes =
     Shapes(
-        extraSmall = RoundedCornerShape(4.dp),
         small = RoundedCornerShape(8.dp),
         medium = RoundedCornerShape(12.dp),
         large = RoundedCornerShape(16.dp),

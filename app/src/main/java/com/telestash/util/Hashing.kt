@@ -29,17 +29,22 @@ object Hashing {
     fun sha256(file: File): String = file.inputStream().use { sha256(it) }
 
     /** SHA-256 hex digest of a stream. */
-    fun sha256(input: InputStream): String {
-        val digest = MessageDigest.getInstance("SHA-256")
-        copy(input, null, digest)
-        return hex(digest.digest())
-    }
+    fun sha256(input: InputStream): String = sha256(input, null)
 
     /**
      * Streams [input] into [output] while hashing it, so a staged copy needs
      * only one pass over the file. [output] may be null to hash without copying.
      */
-    fun copy(
+    fun sha256(
+        input: InputStream,
+        output: OutputStream?,
+    ): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        copy(input, output, digest)
+        return hex(digest.digest())
+    }
+
+    private fun copy(
         input: InputStream,
         output: OutputStream?,
         digest: MessageDigest,

@@ -7,11 +7,12 @@ local.properties
 .DS_Store
 build/
 .kotlin/
-/captures
-.externalNativeBuild
-.cxx
 *.apk
 *.aab
+
+# JVM crash dumps from local builds
+hs_err_pid*.log
+core.*
 
 # Signing material - never commit these
 *.jks

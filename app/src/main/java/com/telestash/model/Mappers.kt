@@ -4,7 +4,6 @@ import com.telestash.data.ItemEntity
 import com.telestash.data.RemoteMediaEntity
 import org.drinkless.tdlib.TdApi
 
-/** Maps a cached row back to the UI/domain model. */
 fun ItemEntity.toStashItem() =
     StashItem(
         messageId = messageId,
@@ -16,12 +15,10 @@ fun ItemEntity.toStashItem() =
         isVideo = isVideo,
         localPath = localPath,
         deviceUri = deviceUri,
-        contentHash = contentHash,
         thumbFileId = thumbFileId,
         miniJpeg = miniJpeg,
     )
 
-/** Converts a cloud message into the database representation. */
 fun StashItem.toEntity(
     topicId: Long,
     deviceUri: String? = null,
@@ -42,7 +39,6 @@ fun StashItem.toEntity(
     miniJpeg = miniJpeg,
 )
 
-/** Parses a message and caches it, or null when it isn't gallery media. */
 fun messageToEntity(
     message: TdApi.Message,
     topicId: Long = 0L,

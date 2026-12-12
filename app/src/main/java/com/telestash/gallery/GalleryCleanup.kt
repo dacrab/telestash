@@ -1,4 +1,4 @@
-package com.telestash
+package com.telestash.gallery
 
 import com.telestash.data.ExactHashCandidate
 import com.telestash.data.ItemDao
@@ -80,8 +80,7 @@ class GalleryCleanup(
                 try {
                     val ids = items.map { it.messageId }
                     c.deleteMessages(chatId, ids)
-                    dao.deleteByIds(ids)
-                    dao.deleteRemoteMediaByMessageIds(currentAccountId, ids)
+                    dao.deleteLocal(currentAccountId, ids)
                     removed += items.size
                 } catch (e: CancellationException) {
                     throw e

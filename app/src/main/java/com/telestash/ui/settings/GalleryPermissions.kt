@@ -35,17 +35,17 @@ class GalleryPermissions internal constructor(
     fun openAppSettings() = onOpenAppSettings()
 }
 
-/** Remembers the current permission state and the launchers that refresh it. */
 @Composable
 fun rememberGalleryPermissions(): GalleryPermissions {
     val context = LocalContext.current
     var hasMediaAccess by remember { mutableStateOf(MediaPermissions.hasGalleryAccess(context)) }
     var isPartial by remember { mutableStateOf(MediaPermissions.hasPartialGalleryAccess(context)) }
-    var notificationsDenied by remember { mutableStateOf(false) }
+    var notificationsDenied by remember { mutableStateOf(!MediaPermissions.hasNotificationAccess(context)) }
 
     fun refreshFromSystem() {
         hasMediaAccess = MediaPermissions.hasGalleryAccess(context)
         isPartial = MediaPermissions.hasPartialGalleryAccess(context)
+        notificationsDenied = !MediaPermissions.hasNotificationAccess(context)
     }
 
     val backupLauncher =
@@ -61,18 +61,18 @@ fun rememberGalleryPermissions(): GalleryPermissions {
             refreshFromSystem()
         }
 
-    return GalleryPermissions(
-        hasMediaAccess = hasMediaAccess,
-        isPartial = isPartial,
-        notificationsDenied = notificationsDenied,
-        onRequestBackupAccess = { backupLauncher.launch(MediaPermissions.neededForBackup()) },
-        onRequestNotifications = {
-            if (MediaPermissions.needsNotificationPermission()) {
+    return remember(hasMediaAccess, isPartial, notificationsDenied) {
+        GalleryPermissions(
+            hasMediaAccess = hasMediaAccess,
+            isPartial = isPartial,
+            notificationsDenied = notificationsDenied,
+            onRequestBackupAccess = { backupLauncher.launch(MediaPermissions.neededForBackup()) },
+            onRequestNotifications = {
                 notificationLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
-            }
-        },
-        onOpenAppSettings = { appSettingsLauncher.launch(appSettingsIntent(context)) },
-    )
+            },
+            onOpenAppSettings = { appSettingsLauncher.launch(appSettingsIntent(context)) },
+        )
+    }
 }
 
 private fun appSettingsIntent(context: Context): Intent =

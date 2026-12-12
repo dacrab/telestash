@@ -34,7 +34,6 @@ import com.telestash.model.StashItem
 import com.telestash.ui.theme.ArchiveMeta
 import com.telestash.util.Format
 
-/** Full-screen viewer: swipe between items, zoom photos, play videos. */
 @Composable
 fun PhotoViewerDialog(
     items: List<StashItem>,

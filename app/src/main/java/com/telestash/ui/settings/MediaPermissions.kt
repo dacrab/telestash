@@ -1,15 +1,12 @@
 package com.telestash.ui.settings
 
-import android.Manifest.permission.READ_EXTERNAL_STORAGE
+import android.Manifest.permission.POST_NOTIFICATIONS
 import android.Manifest.permission.READ_MEDIA_IMAGES
 import android.Manifest.permission.READ_MEDIA_VIDEO
 import android.Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED
 import android.content.Context
 import android.content.pm.PackageManager
-import android.os.Build
-import androidx.core.content.ContextCompat
 
-/** Which gallery permissions this Android version actually needs for backup. */
 object MediaPermissions {
     /**
      * Full or partial gallery access. Partial (Android 14+ "select photos")
@@ -18,43 +15,21 @@ object MediaPermissions {
     fun hasGalleryAccess(context: Context): Boolean =
         hasImageAccess(context) || hasVideoAccess(context) || hasSelectedMediaAccess(context)
 
-    /** True when access is granted but not for the whole library. */
     fun hasPartialGalleryAccess(context: Context): Boolean =
         hasGalleryAccess(context) && !(hasImageAccess(context) && hasVideoAccess(context))
 
-    private fun hasImageAccess(context: Context): Boolean =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            granted(context, READ_MEDIA_IMAGES)
-        } else {
-            granted(context, READ_EXTERNAL_STORAGE)
-        }
+    fun hasNotificationAccess(context: Context): Boolean = granted(context, POST_NOTIFICATIONS)
 
-    private fun hasVideoAccess(context: Context): Boolean =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            granted(context, READ_MEDIA_VIDEO)
-        } else {
-            granted(context, READ_EXTERNAL_STORAGE)
-        }
+    fun neededForBackup(): Array<String> = arrayOf(READ_MEDIA_IMAGES, READ_MEDIA_VIDEO, READ_MEDIA_VISUAL_USER_SELECTED)
 
-    private fun hasSelectedMediaAccess(context: Context): Boolean =
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE &&
-            granted(context, READ_MEDIA_VISUAL_USER_SELECTED)
+    private fun hasImageAccess(context: Context): Boolean = granted(context, READ_MEDIA_IMAGES)
 
-    /** True on Android 13+, where backup progress needs a user-granted permission. */
-    fun needsNotificationPermission(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+    private fun hasVideoAccess(context: Context): Boolean = granted(context, READ_MEDIA_VIDEO)
 
-    /** The gallery permissions to request on this Android version. */
-    fun neededForBackup(): Array<String> =
-        when {
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE ->
-                arrayOf(READ_MEDIA_IMAGES, READ_MEDIA_VIDEO, READ_MEDIA_VISUAL_USER_SELECTED)
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU ->
-                arrayOf(READ_MEDIA_IMAGES, READ_MEDIA_VIDEO)
-            else -> arrayOf(READ_EXTERNAL_STORAGE)
-        }
+    private fun hasSelectedMediaAccess(context: Context): Boolean = granted(context, READ_MEDIA_VISUAL_USER_SELECTED)
 
     private fun granted(
         context: Context,
         permission: String,
-    ): Boolean = ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
+    ): Boolean = context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
 }

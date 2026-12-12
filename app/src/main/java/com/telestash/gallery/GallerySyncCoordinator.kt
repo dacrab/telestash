@@ -1,9 +1,11 @@
-package com.telestash
+package com.telestash.gallery
 
 import android.util.Log
+import com.telestash.GalleryUi
 import com.telestash.data.AlbumEntity
 import com.telestash.data.ItemDao
 import com.telestash.data.ItemEntity
+import com.telestash.data.SQL_BIND_CHUNK
 import com.telestash.data.SettingsRepository
 import com.telestash.model.messageToEntity
 import com.telestash.model.messageToRemoteMedia
@@ -37,7 +39,6 @@ internal class GallerySyncCoordinator(
         private const val HISTORY_PAGE_SIZE = 100
         private const val SYNC_MAX_ITEMS = 4000
         private const val LOAD_MORE_PAGES = 3
-        private const val REMOTE_UPSERT_CHUNK = 500
         private const val TOPIC_REQUEST_TIMEOUT_MS = 20_000L
     }
 
@@ -62,12 +63,10 @@ internal class GallerySyncCoordinator(
      */
     private var indexRemoteMedia = false
 
-    /** Records the current account so resets and dedupe are scoped to it. */
     fun setAccountId(value: Long) {
         accountId = value
     }
 
-    /** Called when the user toggles remote dedupe so indexing starts or stops. */
     fun setRemoteDedupeEnabled(enabled: Boolean) {
         indexRemoteMedia = enabled
     }
@@ -152,8 +151,7 @@ internal class GallerySyncCoordinator(
                         }
                     val fresh = page.messages.filter { it.id > 0L }
                     if (fresh.isNotEmpty()) {
-                        indexRemoteMessages(fresh, topicId)
-                        upsertRemote(fresh.mapNotNull { messageToEntity(it, topicId = topicId) })
+                        ingest(fresh, topicId)
                         topicCursors[topicId] = fresh.minOf { it.id }
                     }
                     if (isTopicActive(topicId)) {
@@ -200,7 +198,16 @@ internal class GallerySyncCoordinator(
 
     /** Caches synced rows, chunked to keep binding counts bounded. */
     suspend fun upsertRemote(items: List<ItemEntity>) {
-        items.chunked(REMOTE_UPSERT_CHUNK).forEach { dao.upsertRemote(it) }
+        items.chunked(SQL_BIND_CHUNK).forEach { dao.upsertRemote(it) }
+    }
+
+    /** Indexes a page for dedupe and caches its gallery rows. */
+    private suspend fun ingest(
+        messages: List<TdApi.Message>,
+        topicId: Long = 0L,
+    ) {
+        indexRemoteMessages(messages, topicId)
+        upsertRemote(messages.mapNotNull { messageToEntity(it, topicId = topicId) })
     }
 
     /** Adds messages to the remote dedupe ledger; no-op while remote dedupe is off. */
@@ -213,7 +220,7 @@ internal class GallerySyncCoordinator(
         val id = ensureAccountId(c)
         messages
             .mapNotNull { messageToRemoteMedia(it, id, topicId) }
-            .chunked(REMOTE_UPSERT_CHUNK)
+            .chunked(SQL_BIND_CHUNK)
             .forEach { dao.upsertRemoteMedia(it) }
     }
 
@@ -414,8 +421,7 @@ internal class GallerySyncCoordinator(
                     }
                     return@tracked
                 }
-                indexRemoteMessages(fresh, topicId)
-                upsertRemote(fresh.mapNotNull { messageToEntity(it, topicId = topicId) })
+                ingest(fresh, topicId)
                 if (isTopicActive(topicId)) {
                     topicCursors[topicId] = fresh.minOf { it.id }
                     // A non-empty page always leaves an older cursor to resume from.
@@ -470,8 +476,7 @@ internal class GallerySyncCoordinator(
         topic: TdApi.SavedMessagesTopic,
     ) {
         val messages = c.topicHistory(topic.id, 0L, HISTORY_PAGE_SIZE)
-        indexRemoteMessages(messages.messages.toList(), topic.id)
-        upsertRemote(messages.messages.mapNotNull { messageToEntity(it, topicId = topic.id) })
+        ingest(messages.messages.toList(), topic.id)
         if (dao.albumName(topic.id) == null) {
             dao.upsertAlbums(listOf(AlbumEntity(topic.id, albumNameFrom(messages.messages), topic.order)))
         }

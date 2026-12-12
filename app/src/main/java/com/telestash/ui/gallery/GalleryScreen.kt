@@ -68,8 +68,8 @@ import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.itemKey
 import com.telestash.AppViewModel
 import com.telestash.GalleryUi
-import com.telestash.UploadProgress
 import com.telestash.backup.BackupGate
+import com.telestash.backup.UploadProgress
 import com.telestash.model.StashItem
 import com.telestash.ui.components.AppLoadingIndicator
 import com.telestash.ui.components.IconTile
@@ -351,7 +351,18 @@ private fun UploadProgressRow(progress: UploadProgress?) {
     }
 }
 
-/** Placeholder grid shown during the very first cloud sync. */
+@Composable
+private fun PlaceholderCell() {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .aspectRatio(1f)
+            .padding(2.dp)
+            .clip(MaterialTheme.shapes.small)
+            .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+    )
+}
+
 @Composable
 private fun SkeletonGrid(
     padding: PaddingValues,
@@ -378,16 +389,7 @@ private fun SkeletonGrid(
                     .background(MaterialTheme.colorScheme.surfaceContainerHighest),
             )
         }
-        items(SKELETON_CELLS) {
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .aspectRatio(1f)
-                    .padding(2.dp)
-                    .clip(MaterialTheme.shapes.small)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHighest),
-            )
-        }
+        items(SKELETON_CELLS) { PlaceholderCell() }
     }
 }
 
@@ -590,7 +592,7 @@ private fun MediaGrid(
                 key =
                     photos.itemKey { row ->
                         when (row) {
-                            is TimelineRow.Month -> "header_${row.label}"
+                            is TimelineRow.Month -> "header_${row.date}"
                             is TimelineRow.Photo -> "photo_${row.item.messageId}"
                         }
                     },
@@ -625,15 +627,7 @@ private fun MediaGrid(
                             },
                         )
                     }
-                    null ->
-                        Box(
-                            Modifier
-                                .fillMaxSize()
-                                .aspectRatio(1f)
-                                .padding(2.dp)
-                                .clip(MaterialTheme.shapes.small)
-                                .background(MaterialTheme.colorScheme.surfaceContainerHighest),
-                        )
+                    null -> PlaceholderCell()
                 }
             }
             if (loadingMore) {

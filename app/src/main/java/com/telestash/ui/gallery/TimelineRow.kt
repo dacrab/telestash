@@ -7,7 +7,6 @@ import com.telestash.model.StashItem
 @Immutable
 sealed interface TimelineRow {
     data class Month(
-        val label: String,
         val date: Int,
     ) : TimelineRow
 

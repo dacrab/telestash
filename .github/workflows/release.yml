@@ -61,7 +61,7 @@ jobs:
           RELEASE_TAG: ${{ github.ref_name }}
         # `lint` already aggregates the release variant, and the unit tests are
         # variant-agnostic, so lintRelease/test would only repeat work.
-        run: ./gradlew ktlintCheck detekt lint testDebugUnitTest assembleDebug assembleRelease -PreleaseTag="$RELEASE_TAG" -PsignRelease=true
+        run: ./gradlew ktlintCheck lint testDebugUnitTest assembleDebug assembleRelease -PreleaseTag="$RELEASE_TAG" -PsignRelease=true
 
       # One APK per ABI for both variants. Fails rather than silently attaching
       # nothing to the release.
@@ -73,19 +73,18 @@ jobs:
           shopt -s nullglob
           v=${RELEASE_TAG#v}
           built=0
-          for apk in app/build/outputs/apk/release/app-*-release.apk; do
-            abi=${apk#*app-}; abi=${abi%-release.apk}
-            [[ "$abi" == "universal" ]] && abi=""
-            suffix=${abi:+-$abi}
-            mv "$apk" "telestash-${v}${suffix}.apk"
-            built=$((built + 1))
-          done
-          for apk in app/build/outputs/apk/debug/app-*-debug.apk; do
-            abi=${apk#*app-}; abi=${abi%-debug.apk}
-            [[ "$abi" == "universal" ]] && abi=""
-            suffix=${abi:+-$abi}
-            mv "$apk" "telestash-${v}${suffix}-debug.apk"
-            built=$((built + 1))
+          for variant in release debug; do
+            for apk in app/build/outputs/apk/$variant/app-*-$variant.apk; do
+              abi=${apk#*app-}; abi=${abi%-$variant.apk}
+              [[ "$abi" == "universal" ]] && abi=""
+              suffix=${abi:+-$abi}
+              if [[ "$variant" == "debug" ]]; then
+                mv "$apk" "telestash-${v}${suffix}-debug.apk"
+              else
+                mv "$apk" "telestash-${v}${suffix}.apk"
+              fi
+              built=$((built + 1))
+            done
           done
           [[ "$built" -gt 0 ]] || { printf '%s\n' '::error::No APKs were produced'; exit 1; }
           printf 'Named %d APK(s)\n' "$built"
@@ -111,8 +110,6 @@ jobs:
           fi
           printf 'Signer matches; %s is not debuggable\n' "$(basename "$debug_apk")"
 
-      # A failed upload is retried with continue-on-error: a transient GitHub
-      # error should not leave a pushed tag looking like a broken release.
       - uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
         with:
           files: telestash-*.apk

@@ -22,9 +22,7 @@ import androidx.compose.material.icons.filled.AllInclusive
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -57,6 +55,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.telestash.AppViewModel
 import com.telestash.AppViewModel.Companion.MIN_API_HASH_LENGTH
 import com.telestash.ui.components.BrandHeader
+import com.telestash.ui.components.BusyButton
 import com.telestash.ui.theme.ArchiveMeta
 
 /** Telegram api_id values are numeric IDs; a plausible one is at least this many digits. */
@@ -210,19 +209,13 @@ private fun CredentialsCard(vm: AppViewModel) {
                 )
             }
             Spacer(Modifier.height(12.dp))
-            Button(
+            BusyButton(
                 onClick = { vm.saveCredentials(apiId, apiHash) },
                 enabled = idValid && hashValid && !saving,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                if (saving) {
-                    CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-                    Spacer(Modifier.width(8.dp))
-                    Text("Connecting…")
-                } else {
-                    Text("Continue")
-                }
-            }
+                busy = saving,
+                busyText = "Connecting…",
+                idleText = "Continue",
+            )
             if (apiId.isNotBlank() || apiHash.isNotBlank() || authError != null) {
                 TextButton(
                     enabled = !saving,

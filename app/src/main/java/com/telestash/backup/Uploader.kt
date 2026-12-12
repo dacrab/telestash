@@ -1,12 +1,9 @@
-package com.telestash
+package com.telestash.backup
 
 import android.content.ContentResolver
 import android.content.Context
 import android.net.Uri
 import android.provider.MediaStore
-import android.provider.OpenableColumns
-import com.telestash.backup.BackupEngine
-import com.telestash.backup.BackupGate
 import com.telestash.data.ItemDao
 import com.telestash.data.SettingsRepository
 import com.telestash.device.PendingMedia
@@ -87,7 +84,6 @@ class Uploader(
                         uri,
                         name,
                         FileTypes.isVideoName(name),
-                        querySize(context.contentResolver, uri),
                     )
                 }
             // Manual picks never touch the pending banner: the user chose these
@@ -177,7 +173,6 @@ class Uploader(
         }
     }
 
-    /** Human-readable result for the toast. */
     private fun uploadSummary(s: BackupEngine.Summary): String =
         buildString {
             append("Backed up ")
@@ -206,19 +201,6 @@ class Uploader(
         return cursor.use { csr -> if (csr.moveToFirst()) csr.getString(0) else null }
     }
 
-    private fun querySize(
-        resolver: ContentResolver,
-        uri: Uri,
-    ): Long {
-        val cursor =
-            resolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)
-                ?: return 0L
-        return cursor.use { csr ->
-            if (csr.moveToFirst() && !csr.isNull(0)) csr.getLong(0) else 0L
-        }
-    }
-
-    /** Cancels every in-flight upload and clears the single-flight lock. */
     suspend fun cancelAndJoin() {
         jobs.cancelAndJoin()
         uploadInProgress.set(false)

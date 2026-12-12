@@ -47,13 +47,12 @@ import net.engawapg.lib.zoomable.rememberZoomState
 import net.engawapg.lib.zoomable.zoomable
 import java.io.File
 
-/** 16:9 is the dominant aspect of phone camera video (grid thumbnails only). */
+/** Ratio reserved for the video loading placeholder while the file resolves. */
 private const val VIDEO_ASPECT_RATIO = 16f / 9f
 
 /** Grid cells are ~110dp; decoding a full 4000px photo to fill one is pure waste. */
 private const val GRID_CELL_DECODE_SIZE = 512
 
-/** How a gallery file resolved: instant minithumbnail, full file, or honest fallback. */
 private sealed interface Resolved {
     data object Loading : Resolved
 
@@ -149,21 +148,19 @@ fun StashImage(
         }
     val resolved = rememberResolved(item, thumbOnly, retryTick)
     var decodeFailed by remember(item.fileId, thumbOnly, resolved) { mutableStateOf(false) }
+    val onRetry: (() -> Unit)? = if (allowRetry) ({ retryTick++ }) else null
+    val errorDescription = if (allowRetry) "Preview unavailable, tap to retry" else null
 
     when (resolved) {
         is Resolved.Mini ->
-            AsyncImage(
-                model = resolved.bytes,
+            MiniThumbnail(
+                bytes = resolved.bytes,
                 contentDescription = contentDescription,
                 contentScale = contentScale,
-                modifier = Modifier.fillMaxSize(),
             )
         is Resolved.Ready ->
             if (decodeFailed) {
-                PreviewErrorTile(
-                    onRetry = if (allowRetry) ({ retryTick++ }) else null,
-                    contentDescription = if (allowRetry) "Preview unavailable, tap to retry" else null,
-                )
+                PreviewErrorTile(onRetry = onRetry, contentDescription = errorDescription)
             } else {
                 val imageModifier =
                     if (zoomable) {
@@ -193,22 +190,32 @@ fun StashImage(
             }
         is Resolved.Loading ->
             if (item.miniJpeg != null) {
-                AsyncImage(
-                    model = item.miniJpeg,
+                MiniThumbnail(
+                    bytes = item.miniJpeg,
                     contentDescription = contentDescription,
                     contentScale = contentScale,
-                    modifier = Modifier.fillMaxSize(),
                 )
             } else {
                 Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant))
             }
         is Resolved.Failed ->
-            PreviewErrorTile(
-                onRetry = if (allowRetry) ({ retryTick++ }) else null,
-                contentDescription = if (allowRetry) "Preview unavailable, tap to retry" else null,
-            )
+            PreviewErrorTile(onRetry = onRetry, contentDescription = errorDescription)
         is Resolved.VideoBadge -> VideoBadgeTile(contentDescription)
     }
+}
+
+@Composable
+private fun MiniThumbnail(
+    bytes: ByteArray,
+    contentDescription: String?,
+    contentScale: ContentScale,
+) {
+    AsyncImage(
+        model = bytes,
+        contentDescription = contentDescription,
+        contentScale = contentScale,
+        modifier = Modifier.fillMaxSize(),
+    )
 }
 
 /** Centered broken-image tile; tapping retries the download in place. */

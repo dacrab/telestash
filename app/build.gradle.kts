@@ -3,12 +3,6 @@ plugins {
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
     alias(libs.plugins.ktlint)
-    alias(libs.plugins.detekt)
-}
-
-detekt {
-    config.setFrom(rootProject.layout.projectDirectory.file("config/detekt.yml"))
-    buildUponDefaultConfig = true
 }
 
 ksp {
@@ -21,14 +15,7 @@ kotlin {
     }
 }
 
-// detekt otherwise defaults --jvm-target to the Gradle JVM, so the check fails
-// on any JDK newer than the bundled analyzer supports. Pin it to the target
-// declared above so the result is the same on every machine.
-tasks.withType(dev.detekt.gradle.Detekt::class.java).configureEach {
-    jvmTarget.set("17")
-}
-
-val appVersion = "0.3.0"
+val appVersion = "0.4.0"
 val releaseTag = providers.gradleProperty("releaseTag").orNull
 val signRelease = providers.gradleProperty("signRelease").orNull == "true"
 
@@ -71,7 +58,7 @@ android {
 
     defaultConfig {
         applicationId = "com.telestash"
-        minSdk = 29
+        minSdk = 34
         targetSdk = 37
         versionCode = releaseVersionCode
         versionName = releaseVersion

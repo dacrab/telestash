@@ -9,7 +9,6 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.telestash.AccountGuard
-import com.telestash.BackupScheduler
 import com.telestash.data.SettingsRepository
 import com.telestash.data.StashDbHolder
 import com.telestash.td.TdException
@@ -33,6 +32,7 @@ class BackupWorker(
     companion object {
         const val PERIODIC = "telestash-backup"
         const val ONE_SHOT = "telestash-backup-now"
+        const val FLOOD_RETRY = "telestash-backup-flood-retry"
 
         /** Bounded wait for TDLib to replay the local session after start(). */
         private const val AUTH_REPLAY_TIMEOUT_MS = 15_000L
@@ -104,12 +104,13 @@ class BackupWorker(
                 if (summary.allFailed) Result.retry() else Result.success()
             } catch (e: TdException) {
                 // FLOOD_WAIT: retry after the server-requested pause instead of
-                // hammering the default 30s exponential backoff.
+                // hammering the default 30s exponential backoff. Other TDLib
+                // errors are transient too, so back off rather than fail the run.
                 if (e.isFloodWait) {
                     scheduleFloodRetry(e.floodWaitSeconds)
                     Result.success()
                 } else {
-                    throw e
+                    Result.retry()
                 }
             }
         }
@@ -154,7 +155,7 @@ class BackupWorker(
         val waitSeconds = floodWaitSeconds?.takeIf { it > 0 } ?: MIN_FLOOD_RETRY_SECONDS
         val settings = SettingsRepository(applicationContext)
         WorkManager.getInstance(applicationContext).enqueueUniqueWork(
-            ONE_SHOT,
+            FLOOD_RETRY,
             ExistingWorkPolicy.REPLACE,
             oneTimeRequest(settings, waitSeconds),
         )

@@ -12,12 +12,21 @@ import androidx.paging.cachedIn
 import androidx.paging.insertSeparators
 import androidx.paging.map
 import com.telestash.backup.BackupEngine
+import com.telestash.backup.BackupScheduler
+import com.telestash.backup.UploadProgress
+import com.telestash.backup.Uploader
 import com.telestash.data.AlbumEntity
 import com.telestash.data.SettingsRepository
 import com.telestash.data.StashDbHolder
 import com.telestash.data.TopicStats
+import com.telestash.device.MediaStoreSaver
 import com.telestash.device.NewMediaWatcher
 import com.telestash.device.PendingMedia
+import com.telestash.gallery.CleanupResult
+import com.telestash.gallery.GalleryCleanup
+import com.telestash.gallery.GalleryHealth
+import com.telestash.gallery.GallerySyncCoordinator
+import com.telestash.gallery.SelectionCoordinator
 import com.telestash.model.StashItem
 import com.telestash.model.toStashItem
 import com.telestash.td.TdException
@@ -28,6 +37,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -77,11 +87,9 @@ data class GalleryUi(
     val syncing: Boolean = false,
     /** Last sync attempt failed; the gallery may be stale or empty. */
     val syncError: Boolean = false,
-    /** Non-null = multi-select mode active with these message ids. */
     val selected: Set<Long>? = null,
     /** 0 = main gallery; otherwise the open album topic id. */
     val openTopicId: Long = 0L,
-    /** New device media detected; count > 0 shows the "new media" banner. */
     val newMediaCount: Int = 0,
     val hasMore: Boolean = true,
 )
@@ -133,6 +141,8 @@ class AppViewModel(
     private val _toasts = MutableSharedFlow<String>(extraBufferCapacity = 8)
     val toasts: SharedFlow<String> = _toasts.asSharedFlow()
 
+    private val emitToast: (String) -> Unit = { message -> _toasts.tryEmit(message) }
+
     private var client: TgClient? = null
     private var started = false
     private var sessionJob: Job? = null
@@ -146,7 +156,7 @@ class AppViewModel(
             dao = dao,
             settings = settings,
             client = { client },
-            toast = { message -> _toasts.tryEmit(message) },
+            toast = emitToast,
         )
     }
     private val mediaStoreSaver by lazy { MediaStoreSaver(app, dao) }
@@ -159,7 +169,7 @@ class AppViewModel(
             saver = mediaStoreSaver,
             upsertRemote = { items -> gallerySync.upsertRemote(items) },
             indexRemote = { messages, topicId -> gallerySync.indexRemoteMessages(messages, topicId) },
-            toast = { message -> _toasts.tryEmit(message) },
+            toast = emitToast,
         )
     }
     private val backupScheduler by lazy { BackupScheduler(app) }
@@ -191,7 +201,6 @@ class AppViewModel(
         _selectedTab.value = tab
     }
 
-    /** Re-pull the newest page and fold any new remote media into Room. */
     fun refresh() {
         if (client == null || _gallery.value.syncing) return
         gallerySync.syncAll()
@@ -234,11 +243,11 @@ class AppViewModel(
                         .map { TimelineRow.Photo(it.toStashItem()) }
                         .insertSeparators { before, after ->
                             val afterMonth =
-                                after?.let { Format.monthYear(it.item.date) }
+                                after?.let { Format.monthKey(it.item.date) }
                                     ?: return@insertSeparators null
                             val beforeMonth =
-                                before?.let { Format.monthYear(it.item.date) }
-                            if (afterMonth != beforeMonth) TimelineRow.Month(afterMonth, after.item.date) else null
+                                before?.let { Format.monthKey(it.item.date) }
+                            if (afterMonth != beforeMonth) TimelineRow.Month(after.item.date) else null
                         }
                 }
         }.cachedIn(viewModelScope)
@@ -247,8 +256,6 @@ class AppViewModel(
     private val newMediaWatcher =
         NewMediaWatcher(app, viewModelScope) { pending, autoUpload ->
             _gallery.update { it.copy(newMediaCount = pending.size) }
-            // autoUpload already reflects the instant-upload preference; the gate
-            // in Uploader re-checks Wi-Fi/charging before any bytes move.
             if (autoUpload) {
                 viewModelScope.launch(Dispatchers.IO) {
                     if (settings.autoBackup.first()) uploadPendingItems(pending, auto = true)
@@ -390,7 +397,7 @@ class AppViewModel(
         apiId: String,
         apiHash: String,
     ) = viewModelScope.launch(Dispatchers.IO) {
-        _authBusy.value = true
+        if (!_authBusy.compareAndSet(expect = false, update = true)) return@launch
         try {
             val id = apiId.trim().toIntOrNull()
             if (id == null || id <= 0 || apiHash.trim().length < MIN_API_HASH_LENGTH) {
@@ -505,7 +512,8 @@ class AppViewModel(
             { client },
             _uploadProgress,
             { count -> _gallery.update { gallery -> gallery.copy(newMediaCount = count) } },
-        ) { msg -> _toasts.tryEmit(msg) }
+            emitToast,
+        )
     }
 
     /** Upload an already-scanned pending list (from the new-media watcher). */
@@ -597,13 +605,15 @@ class AppViewModel(
 
     fun logout() =
         viewModelScope.launch(Dispatchers.IO) {
-            newMediaWatcher.stop()
-            uploader.cancelAndJoin()
             val c = client
             if (c != null) {
                 try {
+                    // Subscribe before sending LogOut, or the Closed update can
+                    // be missed entirely. The watcher/uploader stay alive until
+                    // logout succeeds, so a failure leaves a working session.
+                    val dropped = async { waitForAuthDrop(c) }
                     c.logout()
-                    if (!waitForAuthDrop(c)) {
+                    if (!dropped.await()) {
                         _toasts.tryEmit("Telegram did not confirm logout; try again")
                         return@launch
                     }
@@ -615,6 +625,8 @@ class AppViewModel(
                     return@launch
                 }
             }
+            newMediaWatcher.stop()
+            uploader.cancelAndJoin()
             cancelSessionJobsAndJoin()
             client = null
             started = false
