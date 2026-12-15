@@ -215,6 +215,7 @@ private fun CredentialsCard(vm: AppViewModel) {
                 busy = saving,
                 busyText = "Connecting…",
                 idleText = "Continue",
+                modifier = Modifier.fillMaxWidth(),
             )
             if (apiId.isNotBlank() || apiHash.isNotBlank() || authError != null) {
                 TextButton(

@@ -10,6 +10,14 @@ pre-releases and sort before the matching stable version.
 
 ## [Unreleased]
 
+### Changed
+
+- Local cache upgrades now migrate from the previous schema instead of wiping
+  the upload ledger, and duplicate scans filter in SQL.
+- TDLib responses are type-checked at runtime instead of using an unchecked
+  cast; backup, gallery and filter states are strongly typed end to end.
+- Android backup extraction is explicitly disabled alongside `allowBackup`.
+
 ## [0.4.0] - 2026-12-12
 
 ### Added

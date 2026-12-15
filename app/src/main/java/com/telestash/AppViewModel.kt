@@ -56,6 +56,22 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import org.drinkless.tdlib.TdApi
 
+/** Top-level destinations; typed so invalid tab ids cannot reach the UI. */
+enum class AppTab {
+    PHOTOS,
+    ALBUMS,
+    SETTINGS,
+}
+
+/** Gallery filter options mapped to the DAO's SQL encoding only at the query boundary. */
+enum class MediaFilter(
+    val sqlValue: Int,
+) {
+    ALL(-1),
+    PHOTOS(0),
+    VIDEOS(1),
+}
+
 sealed interface AuthUi {
     /** No api_id / api_hash stored yet: show the onboarding form. */
     data object NeedCredentials : AuthUi
@@ -104,14 +120,6 @@ class AppViewModel(
     companion object {
         const val MIN_API_HASH_LENGTH = 8
         const val PICK_LIMIT = 100
-
-        /** Media filter: -1 = all, 0 = photos only, 1 = videos only. */
-        const val FILTER_ALL = -1
-        const val FILTER_PHOTOS = 0
-        const val FILTER_VIDEOS = 1
-        const val TAB_PHOTOS = 0
-        const val TAB_ALBUMS = 1
-        const val TAB_SETTINGS = 2
         private const val TIMELINE_PAGE_SIZE = 60
         private const val TIMELINE_PREFETCH_DISTANCE = 30
         private const val TIMELINE_MAX_SIZE = 300
@@ -182,11 +190,11 @@ class AppViewModel(
     val remoteDedupeEnabled = settings.remoteDedupeEnabled
     val instantUpload = settings.instantUpload
 
-    private val _mediaFilter = MutableStateFlow(FILTER_ALL)
-    val mediaFilter: StateFlow<Int> = _mediaFilter.asStateFlow()
+    private val _mediaFilter = MutableStateFlow(MediaFilter.ALL)
+    val mediaFilter: StateFlow<MediaFilter> = _mediaFilter.asStateFlow()
 
-    private val _selectedTab = MutableStateFlow(TAB_PHOTOS)
-    val selectedTab: StateFlow<Int> = _selectedTab.asStateFlow()
+    private val _selectedTab = MutableStateFlow(AppTab.PHOTOS)
+    val selectedTab: StateFlow<AppTab> = _selectedTab.asStateFlow()
 
     val albumCounts: Flow<List<TopicStats>> = dao.observeTopicCounts()
 
@@ -194,8 +202,8 @@ class AppViewModel(
      * Switch tabs. Leaving the Photos tab (back out of an album, or direct
      * tab tap while a topic is open) returns the timeline to the main library.
      */
-    fun selectTab(tab: Int) {
-        if (tab != TAB_ALBUMS && _gallery.value.openTopicId != 0L) {
+    fun selectTab(tab: AppTab) {
+        if (tab != AppTab.ALBUMS && _gallery.value.openTopicId != 0L) {
             closeTopic()
         }
         _selectedTab.value = tab
@@ -206,7 +214,7 @@ class AppViewModel(
         gallerySync.syncAll()
     }
 
-    fun setMediaFilter(filter: Int) {
+    fun setMediaFilter(filter: MediaFilter) {
         _mediaFilter.value = filter
     }
 
@@ -232,9 +240,9 @@ class AppViewModel(
                     ),
                 pagingSourceFactory = {
                     if (topicId == 0L) {
-                        dao.pagingMainItems(filter)
+                        dao.pagingMainItems(filter.sqlValue)
                     } else {
-                        dao.pagingTopicItems(topicId, filter)
+                        dao.pagingTopicItems(topicId, filter.sqlValue)
                     }
                 },
             ).flow
@@ -336,7 +344,7 @@ class AppViewModel(
         if (reset) {
             gallerySync.resetState()
             BackupEngine.invalidateRemoteIndexCache()
-            _selectedTab.value = TAB_PHOTOS
+            _selectedTab.value = AppTab.PHOTOS
             _toasts.emit("Telegram account changed; local backup state was reset")
         }
         gallerySync.setAccountId(userId)

@@ -283,7 +283,11 @@ private fun VideoFilePlayer(
     var retryTick by remember(item.fileId) { mutableIntStateOf(0) }
     val resolved = rememberResolved(item, thumbOnly = false, retryTick)
 
-    val readyPath = (resolved as? Resolved.Ready)?.path
+    val readyPath =
+        when (val current = resolved) {
+            is Resolved.Ready -> current.path
+            else -> null
+        }
     if (readyPath != null) {
         val exo =
             remember(readyPath) {

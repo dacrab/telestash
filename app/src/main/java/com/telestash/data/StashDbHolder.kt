@@ -13,7 +13,10 @@ object StashDbHolder {
                     context.applicationContext,
                     StashDb::class.java,
                     "stash.db",
-                ).fallbackToDestructiveMigration(dropAllTables = true)
+                )
+                // Only schemas older than the last released version are discarded;
+                // newer upgrades keep the upload ledger and cached gallery rows.
+                .fallbackToDestructiveMigrationFrom(dropAllTables = true, 1, 2, 3, 4, 5, 6, 7, 8)
                 .build()
                 .also { database = it }
         }

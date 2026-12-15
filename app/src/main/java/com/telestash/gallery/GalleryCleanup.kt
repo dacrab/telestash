@@ -25,6 +25,18 @@ data class CleanupResult(
     val error: String? = null,
 )
 
+internal fun duplicateGroups(candidates: List<ExactHashCandidate>): List<DuplicateGroup> =
+    candidates
+        .groupBy { it.contentHash }
+        .values
+        .filter { it.size > 1 }
+        .map { items ->
+            DuplicateGroup(
+                items = items,
+                keepMessageId = items.minOf { it.messageId },
+            )
+        }
+
 /** Finds exact-content duplicate messages and deletes all but the oldest. */
 class GalleryCleanup(
     private val dao: ItemDao,
@@ -33,19 +45,7 @@ class GalleryCleanup(
     /** Groups the local index by content hash and keeps every group with duplicates. */
     suspend fun scan(): GalleryHealth =
         withContext(Dispatchers.IO) {
-            val groups =
-                dao
-                    .cleanupCandidates()
-                    .groupBy { it.contentHash }
-                    .values
-                    .filter { it.size > 1 }
-                    .map { candidates ->
-                        DuplicateGroup(
-                            items = candidates,
-                            keepMessageId = candidates.minOf { it.messageId },
-                        )
-                    }
-            GalleryHealth(groups)
+            GalleryHealth(duplicateGroups(dao.cleanupCandidates()))
         }
 
     private fun DuplicateGroup.extras() = items.filter { it.messageId != keepMessageId }

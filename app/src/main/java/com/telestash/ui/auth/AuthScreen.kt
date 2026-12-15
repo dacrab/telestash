@@ -160,6 +160,7 @@ private fun PhoneStep(
         busy = busy,
         busyText = "Sending…",
         idleText = "Continue",
+        modifier = Modifier.fillMaxWidth(),
     )
     Spacer(Modifier.height(8.dp))
     Text(
@@ -240,6 +241,7 @@ private fun CodeStep(
         busy = busy,
         busyText = "Checking…",
         idleText = "Verify",
+        modifier = Modifier.fillMaxWidth(),
     )
     Spacer(Modifier.height(8.dp))
     TextButton(
@@ -302,6 +304,7 @@ private fun PasswordStep(
         busy = busy,
         busyText = "Unlocking…",
         idleText = "Unlock",
+        modifier = Modifier.fillMaxWidth(),
     )
 }
 
@@ -329,5 +332,6 @@ private fun RegistrationStep(
         busy = busy,
         busyText = "Creating…",
         idleText = "Create account",
+        modifier = Modifier.fillMaxWidth(),
     )
 }

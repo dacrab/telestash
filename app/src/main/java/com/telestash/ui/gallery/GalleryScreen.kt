@@ -66,8 +66,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.itemKey
+import com.telestash.AppTab
 import com.telestash.AppViewModel
 import com.telestash.GalleryUi
+import com.telestash.MediaFilter
 import com.telestash.backup.BackupGate
 import com.telestash.backup.UploadProgress
 import com.telestash.model.StashItem
@@ -90,7 +92,7 @@ fun GalleryScreen(
     vm: AppViewModel,
     gallery: GalleryUi,
     photos: LazyPagingItems<TimelineRow>,
-    selectedTab: Int,
+    selectedTab: AppTab,
     openTopicId: Long,
     padding: PaddingValues,
     topBarScroll: TopAppBarScrollBehavior,
@@ -101,11 +103,11 @@ fun GalleryScreen(
     // Collected here, not in the shell, so upload ticks don't recompose the whole app.
     val uploadProgress by vm.uploadProgress.collectAsStateWithLifecycle()
     val mediaFilter by vm.mediaFilter.collectAsStateWithLifecycle()
-    val inAlbum = selectedTab == AppViewModel.TAB_ALBUMS && openTopicId != 0L
+    val inAlbum = selectedTab == AppTab.ALBUMS && openTopicId != 0L
     // The filter only makes sense for the main library, so it resets on navigation.
     LaunchedEffect(selectedTab, openTopicId) {
-        if (selectedTab != AppViewModel.TAB_PHOTOS || openTopicId != 0L) {
-            vm.setMediaFilter(AppViewModel.FILTER_ALL)
+        if (selectedTab != AppTab.PHOTOS || openTopicId != 0L) {
+            vm.setMediaFilter(MediaFilter.ALL)
         }
     }
 
@@ -126,7 +128,7 @@ fun GalleryScreen(
                 mediaFilter = mediaFilter,
                 uploadProgress = uploadProgress,
                 onRetry = vm::refresh,
-                onOpenSettings = { vm.selectTab(AppViewModel.TAB_SETTINGS) },
+                onOpenSettings = { vm.selectTab(AppTab.SETTINGS) },
             )
         }
         return
@@ -152,7 +154,7 @@ fun GalleryScreen(
 @Composable
 private fun LoadingGrid(
     vm: AppViewModel,
-    mediaFilter: Int,
+    mediaFilter: MediaFilter,
     padding: PaddingValues,
     uploadProgress: UploadProgress?,
 ) = Column(
@@ -171,8 +173,8 @@ private fun GalleryBody(
     gallery: GalleryUi,
     photos: LazyPagingItems<TimelineRow>,
     uploadProgress: UploadProgress?,
-    mediaFilter: Int,
-    selectedTab: Int,
+    mediaFilter: MediaFilter,
+    selectedTab: AppTab,
     inAlbum: Boolean,
     gridState: LazyGridState,
     selecting: Boolean,
@@ -180,7 +182,7 @@ private fun GalleryBody(
     topBarScroll: TopAppBarScrollBehavior,
     onItemClick: (StashItem) -> Unit,
 ) {
-    val inPhotos = selectedTab == AppViewModel.TAB_PHOTOS && !inAlbum
+    val inPhotos = selectedTab == AppTab.PHOTOS && !inAlbum
 
     PullToRefreshBox(
         isRefreshing = gallery.syncing,
@@ -248,7 +250,7 @@ private fun BackupStatusBanner(
             title = "Backup is off",
             subtitle = "Turn on automatic backup to keep new photos safe.",
             action = "Set up backup",
-            onAction = { vm.selectTab(AppViewModel.TAB_SETTINGS) },
+            onAction = { vm.selectTab(AppTab.SETTINGS) },
         )
         return
     }
@@ -399,7 +401,7 @@ private fun GalleryStatePanel(
     padding: PaddingValues,
     isError: Boolean,
     inAlbum: Boolean,
-    mediaFilter: Int,
+    mediaFilter: MediaFilter,
     uploadProgress: UploadProgress?,
     onRetry: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -462,7 +464,7 @@ private fun GalleryStatePanel(
         )
         Spacer(Modifier.height(20.dp))
         FilledTonalButton(onClick = onRetry) { Text(if (isError) "Retry" else "Refresh") }
-        if (!isError && !inAlbum && mediaFilter == AppViewModel.FILTER_ALL) {
+        if (!isError && !inAlbum && mediaFilter == MediaFilter.ALL) {
             TextButton(onClick = onOpenSettings) { Text("Set up backup") }
         }
     }
@@ -471,23 +473,29 @@ private fun GalleryStatePanel(
 private fun galleryStateCopy(
     isError: Boolean,
     inAlbum: Boolean,
-    mediaFilter: Int,
+    mediaFilter: MediaFilter,
 ): Pair<String, String> =
     when {
         isError && inAlbum -> "Couldn't load this album" to "Check your connection and try again."
         isError -> "Couldn't load your library" to "Check your connection and try again."
-        inAlbum && mediaFilter == AppViewModel.FILTER_PHOTOS ->
-            "No photos in this album" to "Try another filter or move items into this album."
-        inAlbum && mediaFilter == AppViewModel.FILTER_VIDEOS ->
-            "No videos in this album" to "Try another filter or move items into this album."
-        inAlbum -> "This album is empty" to "Move photos and videos here from your library."
-        mediaFilter == AppViewModel.FILTER_PHOTOS ->
-            "No photos found" to "Try another filter or pull down to refresh."
-        mediaFilter == AppViewModel.FILTER_VIDEOS ->
-            "No videos found" to "Try another filter or pull down to refresh."
+        inAlbum ->
+            when (mediaFilter) {
+                MediaFilter.PHOTOS ->
+                    "No photos in this album" to "Try another filter or move items into this album."
+                MediaFilter.VIDEOS ->
+                    "No videos in this album" to "Try another filter or move items into this album."
+                MediaFilter.ALL -> "This album is empty" to "Move photos and videos here from your library."
+            }
         else ->
-            "Your media lives here" to
-                "Back up your camera roll, or check back once media arrives. Pull down to refresh."
+            when (mediaFilter) {
+                MediaFilter.PHOTOS ->
+                    "No photos found" to "Try another filter or pull down to refresh."
+                MediaFilter.VIDEOS ->
+                    "No videos found" to "Try another filter or pull down to refresh."
+                MediaFilter.ALL ->
+                    "Your media lives here" to
+                        "Back up your camera roll, or check back once media arrives. Pull down to refresh."
+            }
     }
 
 @Composable
@@ -533,14 +541,14 @@ private fun SyncErrorBanner(
 /** All / Photos / Videos filter, as a single-choice segmented control. */
 @Composable
 private fun MediaFilterRow(
-    filter: Int,
-    onSelect: (Int) -> Unit,
+    filter: MediaFilter,
+    onSelect: (MediaFilter) -> Unit,
 ) {
     val options =
         listOf(
-            AppViewModel.FILTER_ALL to "All",
-            AppViewModel.FILTER_PHOTOS to "Photos",
-            AppViewModel.FILTER_VIDEOS to "Videos",
+            MediaFilter.ALL to "All",
+            MediaFilter.PHOTOS to "Photos",
+            MediaFilter.VIDEOS to "Videos",
         )
     Row(
         modifier =
@@ -708,4 +716,9 @@ private fun EndlessScrollTrigger(
 
 /** Currently loaded photos of the paged timeline (bounded, not the whole library). */
 fun snapshotPhotos(photos: LazyPagingItems<TimelineRow>): List<StashItem> =
-    photos.itemSnapshotList.items.mapNotNull { (it as? TimelineRow.Photo)?.item }
+    photos.itemSnapshotList.items.mapNotNull { row ->
+        when (row) {
+            is TimelineRow.Photo -> row.item
+            else -> null
+        }
+    }

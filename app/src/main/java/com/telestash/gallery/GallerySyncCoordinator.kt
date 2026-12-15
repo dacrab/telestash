@@ -486,10 +486,11 @@ internal class GallerySyncCoordinator(
         val caption =
             messages
                 .mapNotNull { message ->
-                    (message.content as? TdApi.MessageText)
-                        ?.text
-                        ?.text
-                        ?.takeIf { it.startsWith(TgClient.ALBUM_CAPTION_PREFIX) }
+                    when (val content = message.content) {
+                        is TdApi.MessageText ->
+                            content.text.text.takeIf { it.startsWith(TgClient.ALBUM_CAPTION_PREFIX) }
+                        else -> null
+                    }
                 }.firstOrNull()
         return caption?.removePrefix(TgClient.ALBUM_CAPTION_PREFIX)?.ifBlank { "Album" } ?: "Album"
     }

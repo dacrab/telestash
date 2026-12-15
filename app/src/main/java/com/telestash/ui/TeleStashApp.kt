@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.collectAsLazyPagingItems
+import com.telestash.AppTab
 import com.telestash.AppViewModel
 import com.telestash.AuthUi
 import com.telestash.GalleryUi
@@ -76,11 +77,11 @@ fun TeleStashApp(
     val isReady = auth is AuthUi.Ready
     val selecting = gallery.selected != null
     val openTopicId = gallery.openTopicId
-    val inAlbum = selectedTab == AppViewModel.TAB_ALBUMS && openTopicId != 0L
+    val inAlbum = selectedTab == AppTab.ALBUMS && openTopicId != 0L
 
     LaunchedEffect(vm) { vm.toasts.collect { snackbar.showSnackbar(it) } }
 
-    val onSettings = selectedTab == AppViewModel.TAB_SETTINGS
+    val onSettings = selectedTab == AppTab.SETTINGS
     val showNav = isReady && !selecting
     val showFab = isReady && !selecting && !onSettings
     val handleBack = isReady && (selecting || inAlbum || onSettings)
@@ -98,7 +99,7 @@ fun TeleStashApp(
         when {
             selecting -> vm.exitSelectionMode()
             inAlbum -> vm.closeTopic()
-            else -> vm.selectTab(AppViewModel.TAB_PHOTOS)
+            else -> vm.selectTab(AppTab.PHOTOS)
         }
     }
 
@@ -115,7 +116,7 @@ fun TeleStashApp(
                     onSelectAll = { vm.selectAll(snapshotPhotos(photos)) },
                     onBack = {
                         if (onSettings) {
-                            vm.selectTab(AppViewModel.TAB_PHOTOS)
+                            vm.selectTab(AppTab.PHOTOS)
                         } else {
                             vm.closeTopic()
                         }
@@ -208,7 +209,7 @@ private fun TabContent(
     vm: AppViewModel,
     gallery: GalleryUi,
     photos: LazyPagingItems<TimelineRow>,
-    selectedTab: Int,
+    selectedTab: AppTab,
     openTopicId: Long,
     albumCounts: List<TopicStats>?,
     padding: PaddingValues,
@@ -218,10 +219,10 @@ private fun TabContent(
     onLogout: () -> Unit,
 ) {
     when {
-        selectedTab == AppViewModel.TAB_SETTINGS ->
+        selectedTab == AppTab.SETTINGS ->
             SettingsScreen(vm = vm, padding = padding, onLogout = onLogout)
 
-        selectedTab == AppViewModel.TAB_ALBUMS && openTopicId == 0L ->
+        selectedTab == AppTab.ALBUMS && openTopicId == 0L ->
             AlbumsScreen(
                 albums = gallery.albums,
                 counts = remember(albumCounts) { albumCounts.orEmpty().associate { it.topicId to it.count } },
@@ -240,7 +241,7 @@ private fun TabContent(
                 gallery = gallery,
                 photos = photos,
                 selectedTab = selectedTab,
-                openTopicId = if (selectedTab == AppViewModel.TAB_ALBUMS) openTopicId else 0L,
+                openTopicId = if (selectedTab == AppTab.ALBUMS) openTopicId else 0L,
                 padding = padding,
                 topBarScroll = topBarScroll,
                 onItemClick = onOpenViewer,
@@ -251,16 +252,16 @@ private fun TabContent(
 @Composable
 private fun AppFab(
     vm: AppViewModel,
-    selectedTab: Int,
+    selectedTab: AppTab,
     inAlbum: Boolean,
     openTopicId: Long,
     onNewAlbum: () -> Unit,
 ) {
     when {
-        selectedTab == AppViewModel.TAB_ALBUMS && inAlbum ->
+        selectedTab == AppTab.ALBUMS && inAlbum ->
             UploadFab(vm, inAlbum = true, openTopicId = openTopicId)
 
-        selectedTab == AppViewModel.TAB_ALBUMS ->
+        selectedTab == AppTab.ALBUMS ->
             NewAlbumFab(onClick = onNewAlbum)
 
         else -> UploadFab(vm, inAlbum = false, openTopicId = 0L)

@@ -224,7 +224,6 @@ class TgClient private constructor(
         }
     }
 
-    @Suppress("LongParameterList")
     private fun tdlibParameters(): TdApi.SetTdlibParameters =
         TdApi.SetTdlibParameters(
             false, // useTestDc
@@ -279,8 +278,10 @@ class TgClient private constructor(
     }
 
     suspend fun currentUserId(): Long =
-        (send(TdApi.GetOption("my_id")) as? TdApi.OptionValueInteger)?.value
-            ?: throw TdException(TdException.LOCAL_UNAVAILABLE, "my_id option is unavailable")
+        when (val option = send(TdApi.GetOption("my_id"))) {
+            is TdApi.OptionValueInteger -> option.value
+            else -> throw TdException(TdException.LOCAL_UNAVAILABLE, "my_id option is unavailable")
+        }
 
     /** Id of your own Saved Messages chat, resolved (and cached) on first use. */
     private suspend fun savedMessagesChatId(): Long {
@@ -390,12 +391,21 @@ class TgClient private constructor(
         }
 
     private sealed interface SendEvent {
-        data class Update(
-            val value: TdApi.Update,
+        val messageId: Long
+
+        data class Confirmed(
+            override val messageId: Long,
+            val message: TdApi.Message,
+        ) : SendEvent
+
+        data class Failed(
+            override val messageId: Long,
+            val code: Int,
+            val errorMessage: String,
         ) : SendEvent
 
         data class Deleted(
-            val messageId: Long,
+            override val messageId: Long,
         ) : SendEvent
     }
 
@@ -406,9 +416,23 @@ class TgClient private constructor(
             scope.launch(start = CoroutineStart.UNDISPATCHED) {
                 updates.collect { update ->
                     when (update) {
-                        is TdApi.UpdateMessageSendSucceeded,
-                        is TdApi.UpdateMessageSendFailed,
-                        -> events.trySend(SendEvent.Update(update))
+                        is TdApi.UpdateMessageSendSucceeded -> {
+                            val event =
+                                SendEvent.Confirmed(
+                                    messageId = update.oldMessageId.takeIf { it != 0L } ?: update.message.id,
+                                    message = update.message,
+                                )
+                            events.trySend(event)
+                        }
+                        is TdApi.UpdateMessageSendFailed -> {
+                            val event =
+                                SendEvent.Failed(
+                                    messageId = update.oldMessageId.takeIf { it != 0L } ?: update.message.id,
+                                    code = update.error.code,
+                                    errorMessage = update.error.message,
+                                )
+                            events.trySend(event)
+                        }
                         is TdApi.UpdateDeleteMessages ->
                             update.messageIds.forEach { id -> events.trySend(SendEvent.Deleted(id)) }
                         else -> Unit
@@ -430,15 +454,8 @@ class TgClient private constructor(
 
         private fun confirmedMessage(outcome: SendEvent): TdApi.Message =
             when (outcome) {
-                is SendEvent.Update -> {
-                    val update = outcome.value
-                    when (update) {
-                        is TdApi.UpdateMessageSendSucceeded -> update.message
-                        is TdApi.UpdateMessageSendFailed ->
-                            throw TdException(update.error.code, update.error.message)
-                        else -> error("unreachable")
-                    }
-                }
+                is SendEvent.Confirmed -> outcome.message
+                is SendEvent.Failed -> throw TdException(outcome.code, outcome.errorMessage)
                 is SendEvent.Deleted ->
                     throw TdException(TdException.LOCAL_UNAVAILABLE, "send was deleted before completion")
             }
@@ -446,25 +463,10 @@ class TgClient private constructor(
         private suspend fun receiveOutcome(messageId: Long): SendEvent {
             while (true) {
                 val event = events.receive()
-                val eventId = eventId(event) ?: continue
-                if (eventId == messageId) return event
-                buffered[eventId] = event
+                if (event.messageId == messageId) return event
+                buffered[event.messageId] = event
             }
         }
-
-        private fun eventId(event: SendEvent): Long? =
-            when (event) {
-                is SendEvent.Deleted -> event.messageId
-                is SendEvent.Update -> {
-                    when (val update = event.value) {
-                        is TdApi.UpdateMessageSendSucceeded ->
-                            update.oldMessageId.takeIf { it != 0L } ?: update.message.id
-                        is TdApi.UpdateMessageSendFailed ->
-                            update.oldMessageId.takeIf { it != 0L } ?: update.message.id
-                        else -> null
-                    }
-                }
-            }
 
         fun close() {
             buffered.clear()
@@ -599,16 +601,26 @@ class TgClient private constructor(
     }
 
     /** Sends a TDLib function and awaits its result, mapping errors to [TdException]. */
-    @Suppress("UNCHECKED_CAST")
-    suspend fun <T : TdApi.Object> send(function: TdApi.Function<T>): T {
-        val d = CompletableDeferred<TdApi.Object>()
+    private suspend inline fun <reified T : TdApi.Object> send(function: TdApi.Function<T>): T {
+        val result = sendRaw(function)
+        if (result !is T) {
+            throw TdException(
+                TdException.LOCAL_UNAVAILABLE,
+                "TDLib returned ${result.javaClass.simpleName}, expected ${T::class.java.simpleName}",
+            )
+        }
+        return result
+    }
+
+    private suspend fun <T : TdApi.Object> sendRaw(function: TdApi.Function<T>): TdApi.Object {
+        val deferred = CompletableDeferred<TdApi.Object>()
         native.send(function) { result ->
             if (result is TdApi.Error) {
-                d.completeExceptionally(TdException(result.code, result.message))
+                deferred.completeExceptionally(TdException(result.code, result.message))
             } else {
-                d.complete(result)
+                deferred.complete(result)
             }
         }
-        return d.await() as T
+        return deferred.await()
     }
 }

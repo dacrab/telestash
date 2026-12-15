@@ -18,6 +18,7 @@
         android:icon="@mipmap/ic_launcher"
         android:theme="@style/Theme.TeleStash"
         android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:supportsRtl="true">
         <activity
             android:name=".MainActivity"
@@ -33,7 +34,6 @@
             android:name="androidx.work.impl.foreground.SystemForegroundService"
             android:foregroundServiceType="dataSync"
             android:exported="false"
-            tools:ignore="Instantiatable"
-            tools:targetApi="34" />
+            tools:ignore="Instantiatable" />
     </application>
 </manifest>

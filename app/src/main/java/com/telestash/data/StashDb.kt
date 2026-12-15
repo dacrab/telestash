@@ -1,6 +1,7 @@
 package com.telestash.data
 
 import androidx.paging.PagingSource
+import androidx.room.AutoMigration
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Entity
@@ -55,7 +56,10 @@ data class ItemEntity(
  * [ItemEntity] so logging out (which clears the gallery) still prevents the
  * same originals from being re-uploaded to the next session.
  */
-@Entity(tableName = "uploads")
+@Entity(
+    tableName = "uploads",
+    indices = [Index(value = ["deviceUri"])],
+)
 data class UploadedEntity(
     @PrimaryKey val contentHash: String,
     /** MediaStore content URI it was uploaded from, if still on this device. */
@@ -291,10 +295,15 @@ interface ItemDao {
     )
     suspend fun allDeviceUris(): List<String>
 
-    /** Rows with exact-content evidence for duplicate grouping. */
+    /** Only rows whose content hash appears more than once, oldest first. */
     @Query(
         "SELECT $CLEANUP_COLUMNS FROM items " +
-            "WHERE contentHash IS NOT NULL AND contentHash != ''",
+            "WHERE contentHash IS NOT NULL AND contentHash != '' " +
+            "AND contentHash IN (" +
+            "SELECT contentHash FROM items " +
+            "WHERE contentHash IS NOT NULL AND contentHash != '' " +
+            "GROUP BY contentHash HAVING COUNT(*) > 1" +
+            ") ORDER BY messageId",
     )
     suspend fun cleanupCandidates(): List<ExactHashCandidate>
 
@@ -421,8 +430,9 @@ interface ItemDao {
         UploadedEntity::class,
         RemoteMediaEntity::class,
     ],
-    version = 9,
+    version = 10,
     exportSchema = true,
+    autoMigrations = [AutoMigration(from = 9, to = 10)],
 )
 abstract class StashDb : RoomDatabase() {
     abstract fun itemDao(): ItemDao

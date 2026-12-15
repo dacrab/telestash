@@ -63,7 +63,7 @@ class BackupWorker(
             val settings = SettingsRepository(applicationContext)
             if (!settings.autoBackup.first()) return@withContext Result.success()
             val client =
-                when (val session = ensureTdlib()) {
+                when (val session = ensureTdlib(settings)) {
                     TdlibSession.NoCredentials -> return@withContext Result.success()
                     TdlibSession.NotAuthorizedYet -> return@withContext Result.retry()
                     is TdlibSession.Ready -> session.client
@@ -78,7 +78,7 @@ class BackupWorker(
                     userId
                 } catch (e: TdException) {
                     if (e.isFloodWait) {
-                        scheduleFloodRetry(e.floodWaitSeconds)
+                        scheduleFloodRetry(settings, e.floodWaitSeconds)
                         return@withContext Result.success()
                     }
                     // "my_id" is briefly unavailable on a cold start.
@@ -107,7 +107,7 @@ class BackupWorker(
                 // hammering the default 30s exponential backoff. Other TDLib
                 // errors are transient too, so back off rather than fail the run.
                 if (e.isFloodWait) {
-                    scheduleFloodRetry(e.floodWaitSeconds)
+                    scheduleFloodRetry(settings, e.floodWaitSeconds)
                     Result.success()
                 } else {
                     Result.retry()
@@ -150,10 +150,12 @@ class BackupWorker(
         }
 
     /** One-shot pass that starts after the server's requested flood-wait. */
-    private suspend fun scheduleFloodRetry(floodWaitSeconds: Long?) {
+    private suspend fun scheduleFloodRetry(
+        settings: SettingsRepository,
+        floodWaitSeconds: Long?,
+    ) {
         // Never drop the retry: that is how a rate limit turns into a ban.
         val waitSeconds = floodWaitSeconds?.takeIf { it > 0 } ?: MIN_FLOOD_RETRY_SECONDS
-        val settings = SettingsRepository(applicationContext)
         WorkManager.getInstance(applicationContext).enqueueUniqueWork(
             FLOOD_RETRY,
             ExistingWorkPolicy.REPLACE,
@@ -170,8 +172,7 @@ class BackupWorker(
             .setConstraints(BackupScheduler.constraints(settings.wifiOnly.first(), settings.chargingOnly.first()))
             .build()
 
-    private suspend fun ensureTdlib(): TdlibSession {
-        val settings = SettingsRepository(applicationContext)
+    private suspend fun ensureTdlib(settings: SettingsRepository): TdlibSession {
         val (apiId, apiHash) = settings.credentialsOnce()
         if (apiId == 0 || apiHash.isBlank()) return TdlibSession.NoCredentials
         // Reuse the running client: creating a second one would build a rival session.

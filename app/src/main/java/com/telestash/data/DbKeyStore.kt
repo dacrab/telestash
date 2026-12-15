@@ -24,6 +24,7 @@ object DbKeyStore {
     private const val AES_KEY_BITS = 256
     private const val GCM_IV_BYTES = 12
     private const val GCM_TAG_BITS = 128
+    private const val MIN_WRAPPED_BYTES = GCM_IV_BYTES + GCM_TAG_BITS / 8
 
     /**
      * The key must be on disk before TDLib opens the database, so the write is
@@ -55,7 +56,8 @@ object DbKeyStore {
 
     private fun keystoreKey(createIfMissing: Boolean = true): SecretKey {
         val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-        (ks.getEntry(KS_ALIAS, null) as? KeyStore.SecretKeyEntry)?.let { return it.secretKey }
+        val stored = ks.getEntry(KS_ALIAS, null)
+        if (stored is KeyStore.SecretKeyEntry) return stored.secretKey
         if (!createIfMissing) error("TDLib Keystore key is missing")
         val kg = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
         kg.init(
@@ -82,6 +84,7 @@ object DbKeyStore {
 
     private fun unwrap(stored: String): ByteArray {
         val all = Base64.decode(stored, Base64.NO_WRAP)
+        require(all.size >= MIN_WRAPPED_BYTES) { "Stored TDLib database key is truncated" }
         val iv = all.copyOfRange(0, GCM_IV_BYTES)
         val ct = all.copyOfRange(GCM_IV_BYTES, all.size)
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")

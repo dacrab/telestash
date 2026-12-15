@@ -40,7 +40,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import com.telestash.AppViewModel
+import com.telestash.AppTab
 import com.telestash.GalleryUi
 
 private val NavPillShape = RoundedCornerShape(28.dp)
@@ -48,8 +48,8 @@ private val NavPillShape = RoundedCornerShape(28.dp)
 /** Floating expressive navigation pill. */
 @Composable
 fun BottomNav(
-    selected: Int,
-    onSelect: (Int) -> Unit,
+    selected: AppTab,
+    onSelect: (AppTab) -> Unit,
 ) {
     Box(
         modifier =
@@ -67,9 +67,9 @@ fun BottomNav(
                 containerColor = Color.Transparent,
                 windowInsets = WindowInsets(0, 0, 0, 0),
             ) {
-                NavItem(AppViewModel.TAB_PHOTOS, "Library", Icons.Filled.PhotoLibrary, selected, onSelect)
-                NavItem(AppViewModel.TAB_ALBUMS, "Albums", Icons.Filled.PhotoAlbum, selected, onSelect)
-                NavItem(AppViewModel.TAB_SETTINGS, "Settings", Icons.Filled.Settings, selected, onSelect)
+                NavItem(AppTab.PHOTOS, "Library", Icons.Filled.PhotoLibrary, selected, onSelect)
+                NavItem(AppTab.ALBUMS, "Albums", Icons.Filled.PhotoAlbum, selected, onSelect)
+                NavItem(AppTab.SETTINGS, "Settings", Icons.Filled.Settings, selected, onSelect)
             }
         }
     }
@@ -77,11 +77,11 @@ fun BottomNav(
 
 @Composable
 private fun NavItem(
-    tab: Int,
+    tab: AppTab,
     label: String,
     icon: ImageVector,
-    selected: Int,
-    onSelect: (Int) -> Unit,
+    selected: AppTab,
+    onSelect: (AppTab) -> Unit,
 ) {
     ShortNavigationBarItem(
         selected = selected == tab,
@@ -94,7 +94,7 @@ private fun NavItem(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TopBars(
-    selectedTab: Int,
+    selectedTab: AppTab,
     gallery: GalleryUi,
     albumName: String?,
     inAlbum: Boolean,
@@ -111,7 +111,7 @@ fun TopBars(
                 onSelectAll = onSelectAll,
             )
 
-        selectedTab == AppViewModel.TAB_SETTINGS ->
+        selectedTab == AppTab.SETTINGS ->
             TopAppBar(
                 title = {
                     Text("Settings", Modifier.semantics { heading() })
@@ -136,7 +136,7 @@ fun TopBars(
                 scrollBehavior = scrollBehavior,
             )
 
-        selectedTab == AppViewModel.TAB_ALBUMS ->
+        selectedTab == AppTab.ALBUMS ->
             LargeFlexibleTopAppBar(
                 title = {
                     Text("Albums", Modifier.semantics { heading() })
