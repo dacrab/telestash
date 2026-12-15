@@ -1,11 +1,13 @@
 package com.telestash.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -14,6 +16,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -22,11 +26,12 @@ import androidx.compose.material.icons.filled.AllInclusive
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
-import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -38,6 +43,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
@@ -48,7 +55,6 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -60,17 +66,6 @@ import com.telestash.ui.theme.ArchiveMeta
 
 /** Telegram api_id values are numeric IDs; a plausible one is at least this many digits. */
 private const val MIN_API_ID_LENGTH = 6
-
-// Proportions of the matte print's drawn landscape.
-private const val SUN_X = 0.74f
-private const val SUN_Y = 0.26f
-private const val SUN_RADIUS = 0.1f
-private const val HILL_FAR_X = 0.2f
-private const val HILL_FAR_Y = 1.08f
-private const val HILL_FAR_RADIUS = 0.28f
-private const val HILL_NEAR_X = 0.82f
-private const val HILL_NEAR_Y = 1.14f
-private const val HILL_NEAR_RADIUS = 0.22f
 
 /**
  * First-run welcome: what TeleStash is, then a card to connect the user's own
@@ -85,24 +80,27 @@ fun OnboardingScreen(vm: AppViewModel) {
                 .imePadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp, vertical = 16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Spacer(Modifier.height(32.dp))
-        BrandHeader(modifier = Modifier.semantics { heading() })
-        Spacer(Modifier.height(4.dp))
+        BrandHeader()
+        Spacer(Modifier.height(28.dp))
         Text(
-            "Full-quality photos, stored in your Telegram Saved Messages",
-            style = MaterialTheme.typography.bodyMedium,
+            "Your photos, kept in your own Telegram",
+            style = MaterialTheme.typography.headlineLarge,
+            modifier = Modifier.semantics { heading() },
+        )
+        Spacer(Modifier.height(10.dp))
+        Text(
+            "Back up your camera roll to Saved Messages at full quality, with no new cloud account.",
+            style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(24.dp))
-        ArchivePrint()
+        ContactSheetHero()
         Spacer(Modifier.height(24.dp))
         FeatureRow(Icons.Filled.Lock, "No media server", "Files stay in your own account")
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(12.dp))
         FeatureRow(Icons.Filled.AllInclusive, "Full quality", "Originals, never recompressed")
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(12.dp))
         FeatureRow(Icons.AutoMirrored.Filled.Send, "Automatic backup", "Wi-Fi and charging rules")
         Spacer(Modifier.height(24.dp))
         CredentialsCard(vm)
@@ -110,56 +108,94 @@ fun OnboardingScreen(vm: AppViewModel) {
     }
 }
 
-/** One matte print, dated like an archive item, as the onboarding moment. */
+/** One contact-sheet print from the product world, built in code without stock imagery. */
 @Composable
-private fun ArchivePrint() {
-    androidx.compose.material3.Surface(
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+private fun ContactSheetHero() {
+    Surface(
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Column {
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .height(3.dp)
-                    .background(MaterialTheme.colorScheme.primary),
-            )
-            Column(Modifier.padding(16.dp)) {
+        Column(Modifier.padding(12.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+            ) {
+                Box(
+                    Modifier
+                        .size(6.dp)
+                        .background(MaterialTheme.colorScheme.primary, CircleShape),
+                )
+                Spacer(Modifier.width(8.dp))
                 Text(
-                    "12 SEP 2026",
+                    "Saved Messages",
                     style = ArchiveMeta,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Spacer(Modifier.height(12.dp))
-                val paper = MaterialTheme.colorScheme.surfaceContainer
-                val sun = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
-                val hillFar = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.28f)
-                val hillNear = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.42f)
-                Canvas(
+                Spacer(Modifier.weight(1f))
+                Text(
+                    "Synced",
+                    style = ArchiveMeta,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+            Box(
+                modifier =
                     Modifier
                         .fillMaxWidth()
-                        .height(88.dp)
-                        .clip(MaterialTheme.shapes.small),
-                ) {
-                    drawRect(paper)
+                        .aspectRatio(1.5f)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(Color(0xFFDDD2C0)),
+            ) {
+                Canvas(Modifier.fillMaxSize()) {
+                    val w = size.width
+                    val h = size.height
                     drawCircle(
-                        sun,
-                        radius = size.minDimension * SUN_RADIUS,
-                        center = Offset(size.width * SUN_X, size.height * SUN_Y),
+                        color = Color(0xFFD65A2E),
+                        radius = h * 0.16f,
+                        center = Offset(w * 0.73f, h * 0.31f),
                     )
-                    drawCircle(
-                        hillFar,
-                        radius = size.width * HILL_FAR_RADIUS,
-                        center = Offset(size.width * HILL_FAR_X, size.height * HILL_FAR_Y),
-                    )
-                    drawCircle(
-                        hillNear,
-                        radius = size.width * HILL_NEAR_RADIUS,
-                        center = Offset(size.width * HILL_NEAR_X, size.height * HILL_NEAR_Y),
-                    )
+                    val farHill =
+                        Path().apply {
+                            moveTo(0f, h * 0.62f)
+                            cubicTo(w * 0.18f, h * 0.44f, w * 0.34f, h * 0.40f, w * 0.52f, h * 0.55f)
+                            cubicTo(w * 0.70f, h * 0.70f, w * 0.84f, h * 0.56f, w, h * 0.50f)
+                            lineTo(w, h)
+                            lineTo(0f, h)
+                            close()
+                        }
+                    drawPath(farHill, Color(0xFFBDAE97))
+                    val nearHill =
+                        Path().apply {
+                            moveTo(0f, h * 0.80f)
+                            cubicTo(w * 0.24f, h * 0.62f, w * 0.44f, h * 0.68f, w * 0.62f, h * 0.76f)
+                            cubicTo(w * 0.80f, h * 0.84f, w * 0.90f, h * 0.72f, w, h * 0.74f)
+                            lineTo(w, h)
+                            lineTo(0f, h)
+                            close()
+                        }
+                    drawPath(nearHill, Color(0xFF7C8B74))
+                    val foreground =
+                        Path().apply {
+                            moveTo(0f, h * 0.90f)
+                            cubicTo(w * 0.26f, h * 0.82f, w * 0.52f, h * 0.88f, w * 0.72f, h * 0.90f)
+                            cubicTo(w * 0.86f, h * 0.92f, w * 0.95f, h * 0.86f, w, h * 0.88f)
+                            lineTo(w, h)
+                            lineTo(0f, h)
+                            close()
+                        }
+                    drawPath(foreground, Color(0xFF4E4A43))
                 }
             }
+            Spacer(Modifier.height(10.dp))
+            Text(
+                "Original files, stored in your Saved Messages",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+            )
         }
     }
 }
@@ -174,17 +210,22 @@ private fun CredentialsCard(vm: AppViewModel) {
     val idValid = apiId.length >= MIN_API_ID_LENGTH
     val hashValid = apiHash.trim().length >= MIN_API_HASH_LENGTH
 
-    Card(shape = MaterialTheme.shapes.extraLarge, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp)) {
+    Surface(
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(18.dp)) {
             Text("Connect your Telegram app", style = MaterialTheme.typography.titleLarge)
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(6.dp))
             Text(
                 "Telegram receives these credentials to authenticate your app. " +
-                    "Local metadata stays in app-private storage and is not separately encrypted by TeleStash. " +
-                    "TDLib's local database key is wrapped by Android Keystore.",
+                    "Local metadata stays in app-private storage; TDLib's database key is wrapped by Android Keystore.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            Spacer(Modifier.height(4.dp))
             Text(
                 buildAnnotatedString {
                     append("Get them at ")
@@ -208,12 +249,12 @@ private fun CredentialsCard(vm: AppViewModel) {
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 )
             }
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(14.dp))
             BusyButton(
                 onClick = { vm.saveCredentials(apiId, apiHash) },
                 enabled = idValid && hashValid && !saving,
                 busy = saving,
-                busyText = "Connecting…",
+                busyText = "Connecting",
                 idleText = "Continue",
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -232,6 +273,17 @@ private fun CredentialsCard(vm: AppViewModel) {
 }
 
 @Composable
+private fun credentialFieldColors() =
+    OutlinedTextFieldDefaults.colors(
+        focusedBorderColor = MaterialTheme.colorScheme.primary,
+        unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+        disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        cursorColor = MaterialTheme.colorScheme.primary,
+    )
+
+@Composable
 private fun ApiIdField(
     value: String,
     valid: Boolean,
@@ -245,6 +297,9 @@ private fun ApiIdField(
     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
     singleLine = true,
     enabled = enabled,
+    shape = MaterialTheme.shapes.medium,
+    colors = credentialFieldColors(),
+    textStyle = MaterialTheme.typography.bodyLarge,
     modifier = Modifier.fillMaxWidth(),
 )
 
@@ -265,16 +320,19 @@ private fun ApiHashField(
             IconButton(onClick = { visible = !visible }) {
                 Icon(
                     if (visible) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
-                    contentDescription = if (visible) "Hide api_hash" else "Show api_hash",
+                    contentDescription = if (visible) "Hide API hash" else "Show API hash",
                 )
             }
         },
         isError = value.isNotEmpty() && !valid,
         supportingText = {
-            if (value.isNotEmpty() && !valid) Text("Looks too short - copy the full api_hash")
+            if (value.isNotEmpty() && !valid) Text("Looks too short - copy the full API hash")
         },
         singleLine = true,
         enabled = enabled,
+        shape = MaterialTheme.shapes.medium,
+        colors = credentialFieldColors(),
+        textStyle = MaterialTheme.typography.bodyLarge,
         modifier = Modifier.fillMaxWidth(),
     )
 }
@@ -289,12 +347,20 @@ private fun FeatureRow(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Icon(
-            icon,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(20.dp),
-        )
+        Box(
+            modifier =
+                Modifier
+                    .size(36.dp)
+                    .background(MaterialTheme.colorScheme.surfaceContainerLow, RoundedCornerShape(10.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp),
+            )
+        }
         Spacer(Modifier.width(12.dp))
         Column {
             Text(title, style = MaterialTheme.typography.titleSmall)

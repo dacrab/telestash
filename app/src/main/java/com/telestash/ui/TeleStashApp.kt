@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -276,7 +277,11 @@ private fun BrandedLoading() {
     ) {
         BrandHeader()
         Spacer(Modifier.height(20.dp))
-        LinearProgressIndicator(modifier = Modifier.width(160.dp))
+        LinearProgressIndicator(
+            modifier = Modifier.width(160.dp).height(4.dp),
+            color = MaterialTheme.colorScheme.primary,
+            trackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        )
         Spacer(Modifier.height(12.dp))
         Text("Loading library", style = MaterialTheme.typography.bodyMedium)
     }
@@ -288,6 +293,9 @@ private fun NewAlbumFab(onClick: () -> Unit) {
         onClick = onClick,
         icon = { Icon(Icons.Filled.Add, contentDescription = null) },
         text = { Text("New album") },
+        shape = RoundedCornerShape(18.dp),
+        containerColor = MaterialTheme.colorScheme.primary,
+        contentColor = MaterialTheme.colorScheme.onPrimary,
     )
 }
 
@@ -309,5 +317,8 @@ private fun UploadFab(
         },
         icon = { Icon(Icons.Filled.Add, contentDescription = null) },
         text = { Text(if (inAlbum) "Add from device" else "Add media") },
+        shape = RoundedCornerShape(18.dp),
+        containerColor = MaterialTheme.colorScheme.primary,
+        contentColor = MaterialTheme.colorScheme.onPrimary,
     )
 }

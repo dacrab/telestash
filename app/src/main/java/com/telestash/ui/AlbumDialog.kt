@@ -48,6 +48,7 @@ fun NewAlbumDialog(
     val duplicate = hasDuplicateAlbumName(trimmed, albums)
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = MaterialTheme.shapes.extraLarge,
         title = { Text("New album") },
         text = {
             Column {
@@ -62,6 +63,7 @@ fun NewAlbumDialog(
                         }
                     },
                     singleLine = true,
+                    shape = MaterialTheme.shapes.medium,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(Modifier.height(8.dp))
@@ -101,6 +103,7 @@ fun AddToAlbumDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = MaterialTheme.shapes.extraLarge,
         title = { Text("Move $countText to an album") },
         text = {
             Column {
@@ -200,6 +203,7 @@ private fun NewAlbumNameField(
             )
         },
         singleLine = true,
+        shape = MaterialTheme.shapes.medium,
         modifier = Modifier.fillMaxWidth(),
     )
 }

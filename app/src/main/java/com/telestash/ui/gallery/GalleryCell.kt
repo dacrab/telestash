@@ -1,8 +1,5 @@
 package com.telestash.ui.gallery
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -22,7 +19,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,7 +35,8 @@ import androidx.compose.ui.unit.dp
 import com.telestash.model.StashItem
 import com.telestash.util.Format
 
-private val CellShape = RoundedCornerShape(8.dp)
+private val CellShape = RoundedCornerShape(12.dp)
+private val BadgeColor = Color(0xFF141416).copy(alpha = 0.72f)
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -66,15 +63,17 @@ fun GalleryCell(
         Modifier
             .fillMaxSize()
             .aspectRatio(1f)
-            .padding(2.dp)
             .clip(CellShape)
             .combinedClickable(
                 onClick = onClick,
                 onLongClick = onLongClick,
                 role = if (selectionMode) Role.Checkbox else null,
             ).background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f) else Color.Transparent)
-            .border(if (selected) 2.dp else 0.dp, MaterialTheme.colorScheme.primary, CellShape)
-            .semantics(mergeDescendants = true) {
+            .border(
+                width = if (selected) 2.dp else 0.dp,
+                color = MaterialTheme.colorScheme.primary,
+                shape = CellShape,
+            ).semantics(mergeDescendants = true) {
                 contentDescription = description
                 this.selected = selected
                 customActions =
@@ -96,6 +95,13 @@ fun GalleryCell(
             allowRetry = false,
             contentDescription = null,
         )
+        if (selected) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)),
+            )
+        }
         if (item.isVideo) {
             Badge(
                 icon = Icons.Filled.PlayArrow,
@@ -108,20 +114,15 @@ fun GalleryCell(
                 modifier = Modifier.align(Alignment.BottomStart).padding(8.dp),
             )
         }
-        AnimatedVisibility(
-            visible = selected,
-            enter = fadeIn(),
-            exit = fadeOut(),
-            modifier = Modifier.align(Alignment.TopStart).padding(8.dp),
-        ) {
+        if (selected) {
             Surface(
                 shape = CircleShape,
                 color = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary,
-                modifier = Modifier.size(24.dp),
+                modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).size(24.dp),
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(15.dp))
                 }
             }
         }
@@ -135,12 +136,12 @@ private fun Badge(
 ) {
     Surface(
         shape = CircleShape,
-        color = Color.Black.copy(alpha = 0.55f),
+        color = BadgeColor,
         contentColor = Color.White,
         modifier = modifier.size(24.dp),
     ) {
         Box(contentAlignment = Alignment.Center) {
-            Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp))
+            Icon(icon, contentDescription = null, modifier = Modifier.size(14.dp))
         }
     }
 }

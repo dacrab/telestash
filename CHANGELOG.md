@@ -12,6 +12,10 @@ pre-releases and sort before the matching stable version.
 
 ### Changed
 
+- Redesigned the app around a warm darkroom palette with Manrope typography,
+  one ember accent, and a new stacked-photo logo, launcher icon, monochrome
+  icon and notification glyph across gallery, albums, viewer, settings, auth
+  and onboarding.
 - Local cache upgrades now migrate from the previous schema instead of wiping
   the upload ledger, and duplicate scans filter in SQL.
 - TDLib responses are type-checked at runtime instead of using an unchecked

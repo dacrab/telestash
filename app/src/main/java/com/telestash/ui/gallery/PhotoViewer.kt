@@ -1,5 +1,6 @@
 package com.telestash.ui.gallery
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -8,10 +9,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
@@ -27,12 +32,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.telestash.model.StashItem
 import com.telestash.ui.theme.ArchiveMeta
 import com.telestash.util.Format
+
+private val ViewerBackground = Color(0xFF0B0B0D)
+private val ViewerSurface = Color(0xFF1B1B1F)
+private val ViewerError = Color(0xFFFF8A73)
 
 @Composable
 fun PhotoViewerDialog(
@@ -54,7 +64,8 @@ fun PhotoViewerDialog(
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
         Surface(
-            color = Color.Black.copy(alpha = 0.95f),
+            color = ViewerBackground,
+            contentColor = Color.White,
             modifier = Modifier.fillMaxSize(),
         ) {
             Column(Modifier.fillMaxSize()) {
@@ -62,27 +73,36 @@ fun PhotoViewerDialog(
                     Modifier
                         .fillMaxWidth()
                         .statusBarsPadding()
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    IconButton(onClick = onDismiss) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Close",
-                            tint = Color.White,
-                        )
+                    Surface(
+                        onClick = onDismiss,
+                        shape = CircleShape,
+                        color = Color.White.copy(alpha = 0.10f),
+                        contentColor = Color.White,
+                        modifier = Modifier.size(40.dp),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Close",
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
                     }
+                    Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text(
                             Format.date(current.date),
-                            style = MaterialTheme.typography.titleSmall,
+                            style = MaterialTheme.typography.titleMedium,
                             color = Color.White,
                             maxLines = 1,
                         )
                         Text(
-                            "MSG ${current.messageId}",
+                            "#${current.messageId}",
                             style = ArchiveMeta,
-                            color = Color.White.copy(alpha = 0.6f),
+                            color = Color.White.copy(alpha = 0.55f),
                             maxLines = 1,
                         )
                     }
@@ -120,19 +140,22 @@ fun PhotoViewerDialog(
                         Modifier
                             .fillMaxWidth()
                             .navigationBarsPadding()
-                            .padding(bottom = 12.dp),
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Text(
                         "${current.fileName} · ${Format.size(current.sizeBytes)}",
                         style = MaterialTheme.typography.bodySmall,
-                        color = Color.White.copy(alpha = 0.75f),
+                        color = Color.White.copy(alpha = 0.68f),
                         maxLines = 1,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(bottom = 12.dp),
                     )
                     Surface(
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        shape = MaterialTheme.shapes.large,
+                        color = ViewerSurface,
+                        shape = RoundedCornerShape(22.dp),
+                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
+                        modifier = Modifier.widthIn(max = 360.dp).fillMaxWidth(),
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -140,15 +163,23 @@ fun PhotoViewerDialog(
                         ) {
                             Text(
                                 "${pagerState.currentPage + 1} / ${items.size}",
-                                style = MaterialTheme.typography.labelLarge,
-                                modifier = Modifier.padding(horizontal = 8.dp),
+                                style = ArchiveMeta,
+                                color = Color.White.copy(alpha = 0.72f),
+                                modifier = Modifier.padding(start = 12.dp).weight(1f),
                             )
-                            Spacer(Modifier.width(8.dp))
                             IconButton(onClick = { onDownload(current) }) {
-                                Icon(Icons.Filled.Download, contentDescription = "Save to device")
+                                Icon(
+                                    Icons.Filled.Download,
+                                    contentDescription = "Save to device",
+                                    tint = Color.White,
+                                )
                             }
                             IconButton(onClick = { onDelete(current) }) {
-                                Icon(Icons.Filled.Delete, contentDescription = "Delete")
+                                Icon(
+                                    Icons.Filled.Delete,
+                                    contentDescription = "Delete",
+                                    tint = ViewerError,
+                                )
                             }
                         }
                     }

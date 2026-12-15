@@ -5,6 +5,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
 import androidx.core.app.NotificationCompat
+import com.telestash.R
 
 /** Notification for the background backup pass, shown while the worker runs. */
 object BackupNotifications {
@@ -27,7 +28,7 @@ object BackupNotifications {
     ): Notification =
         NotificationCompat
             .Builder(context, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.stat_sys_upload)
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle("Backing up")
             .setContentText("$done of $total items")
             .setProgress(total, done, total <= 0)

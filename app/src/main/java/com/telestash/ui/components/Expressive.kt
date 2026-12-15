@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -26,6 +27,8 @@ fun AppLoadingIndicator(
     CircularProgressIndicator(
         modifier = modifier.size(size),
         strokeWidth = 2.dp,
+        color = MaterialTheme.colorScheme.primary,
+        trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
     )
 }
 
@@ -42,7 +45,7 @@ fun IconTile(
     )
 }
 
-/** Full-width button that swaps its label for a spinner while [busy]. */
+/** Full-width primary action that swaps its label for a spinner while [busy]. */
 @Composable
 fun BusyButton(
     onClick: () -> Unit,
@@ -54,7 +57,18 @@ fun BusyButton(
 ) {
     Button(
         onClick = onClick,
-        enabled = enabled,
+        enabled = enabled && !busy,
+        shape = MaterialTheme.shapes.medium,
+        colors =
+            ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+                disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            ),
+        contentPadding =
+            androidx.compose.foundation.layout
+                .PaddingValues(vertical = 14.dp, horizontal = 20.dp),
         modifier = modifier,
     ) {
         if (busy) {

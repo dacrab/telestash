@@ -1,6 +1,8 @@
 package com.telestash.ui.settings
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,19 +21,20 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Login
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -68,6 +71,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+private val RowShape = RoundedCornerShape(16.dp)
+private val CardShape = RoundedCornerShape(20.dp)
 
 @Composable
 fun SettingsScreen(
@@ -191,7 +197,7 @@ private fun LazyListScope.backupSection(
     item {
         SettingsRow(
             label = "Back up my device",
-            description = "Uploads the photos and videos in the chosen folders, then keeps new ones coming.",
+            description = "Upload the chosen folders and keep new media coming",
             checked = autoBackup,
             onCheckedChange = { on ->
                 if (on) onRequestNotificationPermission()
@@ -199,10 +205,9 @@ private fun LazyListScope.backupSection(
             },
         )
     }
-    if (autoBackup) {
+    if (autoBackup && notificationPermissionDenied) {
         item {
             NotificationPermissionCard(
-                denied = notificationPermissionDenied,
                 onRequestPermission = onRequestNotificationPermission,
                 onOpenAppSettings = onOpenAppSettings,
             )
@@ -211,7 +216,7 @@ private fun LazyListScope.backupSection(
     item {
         SettingsRow(
             label = "Wi-Fi only",
-            description = "Saves your mobile data by uploading over unmetered connections.",
+            description = "Upload over unmetered connections",
             checked = wifiOnly,
             enabled = autoBackup,
             onCheckedChange = { on -> vm.setAutoBackup(autoBackup, on, chargingOnly) },
@@ -220,7 +225,7 @@ private fun LazyListScope.backupSection(
     item {
         SettingsRow(
             label = "Only while charging",
-            description = "Backs up when plugged in — keeps the battery healthy on big uploads.",
+            description = "Wait for a charger on large uploads",
             checked = chargingOnly,
             enabled = autoBackup,
             onCheckedChange = { on -> vm.setAutoBackup(autoBackup, wifiOnly, on) },
@@ -229,7 +234,7 @@ private fun LazyListScope.backupSection(
     item {
         SettingsRow(
             label = "Upload new media instantly",
-            description = "Starts the moment a new photo or video is detected, instead of on the schedule.",
+            description = "Start as soon as new media is detected",
             checked = instant,
             enabled = autoBackup,
             onCheckedChange = { vs -> vm.setInstantUpload(vs) },
@@ -253,52 +258,48 @@ private fun LazyListScope.foldersSection(
     item { SectionHeader("Folders to back up") }
     if (hasPartialMediaPermission) {
         item {
-            Card(shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp)) {
-                    Text(
-                        "Photo access is partial. TeleStash can back up the items you selected.",
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        "Open app settings to choose more photos and videos.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    TextButton(onClick = onLaunchSettings) { Text("Open app settings") }
-                }
+            InfoCard(
+                title = "Partial photo access",
+                body = "TeleStash can back up the items you selected. Open app settings to choose more.",
+            ) {
+                TextButton(onClick = onLaunchSettings) { Text("Open app settings") }
             }
         }
     }
     if (!autoBackup) {
         item {
             Text(
-                "Turn on backup above to choose folders.",
+                "Turn on backup to choose folders",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
             )
         }
     } else if (!hasMediaPermission) {
         item {
-            Card(shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp)) {
-                    Text(
-                        "TeleStash needs access to your photos and videos to back them up.",
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    OutlinedButton(onClick = onRequestPermission) { Text("Allow photo access") }
-                    TextButton(onClick = onLaunchSettings) { Text("Open app settings") }
+            InfoCard(
+                title = "Photo access needed",
+                body = "TeleStash needs access to your photos and videos to back them up.",
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedButton(
+                        onClick = onRequestPermission,
+                        shape = MaterialTheme.shapes.medium,
+                    ) { Text("Allow photo access") }
+                    Spacer(Modifier.width(8.dp))
+                    TextButton(onClick = onLaunchSettings) { Text("Open settings") }
                 }
             }
         }
     } else if (foldersLoading) {
         item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                AppLoadingIndicator(size = 20.dp)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
+            ) {
+                AppLoadingIndicator(size = 18.dp)
                 Spacer(Modifier.width(12.dp))
-                Text("Scanning folders…", style = MaterialTheme.typography.bodyMedium)
+                Text("Scanning folders", style = MaterialTheme.typography.bodyMedium)
             }
         }
     } else {
@@ -351,131 +352,163 @@ private fun BackupStatusCard(
     waitReason: String?,
     onBackupNow: () -> Unit,
 ) {
-    val (title, subtitle, color) =
+    val (title, subtitle) =
         when {
-            uploadProgress != null -> {
-                Triple(
-                    "Uploading ${uploadProgress.safeDone} of ${uploadProgress.safeTotal}",
-                    "Uploading to your Telegram…",
-                    MaterialTheme.colorScheme.primary,
-                )
-            }
+            uploadProgress != null ->
+                "Uploading ${uploadProgress.safeDone} of ${uploadProgress.safeTotal}" to
+                    "Sending to your Saved Messages"
             !autoBackup ->
-                Triple(
-                    "Backup is off",
-                    "Your photos stay on your device until you turn it on.",
-                    MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                "Backup is off" to
+                    "Your photos stay on this device until you turn it on"
             !hasMediaPermission ->
-                Triple(
-                    "Photo access needed",
-                    "Allow photo and video access to back up your device.",
-                    MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                "Photo access needed" to
+                    "Allow photo and video access to back up your device"
             hasPartialMediaPermission ->
-                Triple(
-                    "Partial photo access",
-                    "Only the photos and videos you selected can be backed up.",
-                    MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                "Partial photo access" to
+                    "Only the photos and videos you selected can be backed up"
             waitReason != null ->
-                Triple(
-                    "Backup paused · $waitReason",
-                    "${itemCount(pendingCount)} still waiting.",
-                    MaterialTheme.colorScheme.onSecondaryContainer,
-                )
+                "Backup paused · $waitReason" to
+                    "${itemCount(pendingCount)} still waiting"
             pendingCount > 0 ->
-                Triple(
-                    "${itemCount(pendingCount)} waiting to back up",
-                    "Started automatically on the schedule.",
-                    MaterialTheme.colorScheme.primary,
-                )
+                "${itemCount(pendingCount)} waiting to back up" to
+                    "Starts automatically on the schedule"
             else ->
-                Triple(
-                    "No items currently waiting",
-                    "Run a backup to check your device again.",
-                    MaterialTheme.colorScheme.primary,
-                )
+                "No items currently waiting" to
+                    "Run a backup to check your device again"
         }
-
     val actionLabel = if (waitReason != null) "Back up anyway" else "Back up now"
-    Card(
-        shape = MaterialTheme.shapes.extraLarge,
-        colors =
-            CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.primaryContainer,
-            ),
+    Surface(
+        shape = RoundedCornerShape(22.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
         modifier =
             Modifier
                 .fillMaxWidth()
                 .semantics { liveRegion = LiveRegionMode.Polite },
     ) {
-        Column(Modifier.padding(20.dp)) {
+        Column(Modifier.padding(18.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    Icons.Filled.CloudUpload,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                )
+                Box(
+                    modifier =
+                        Modifier
+                            .size(42.dp)
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(12.dp)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        Icons.Filled.CloudUpload,
+                        contentDescription = null,
+                        tint =
+                            if (uploadProgress != null) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
                         title,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = color,
+                        style = MaterialTheme.typography.titleLarge,
                         modifier = Modifier.semantics { heading() },
                     )
+                    Spacer(Modifier.height(2.dp))
                     Text(
                         subtitle,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                }
-                if (autoBackup) {
-                    TextButton(onClick = onBackupNow) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.Login,
-                            contentDescription = null,
-                            modifier = Modifier.size(20.dp),
-                        )
-                        Spacer(Modifier.width(4.dp))
-                        Text(actionLabel)
-                    }
                 }
             }
             if (uploadProgress != null) {
-                Spacer(Modifier.height(12.dp))
-                LinearWavyProgressIndicator(
+                Spacer(Modifier.height(16.dp))
+                LinearProgressIndicator(
                     progress = { uploadProgress.fraction },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .height(4.dp)
+                            .clip(RoundedCornerShape(2.dp)),
+                    color = MaterialTheme.colorScheme.primary,
+                    trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                 )
+            }
+            if (autoBackup) {
+                Spacer(Modifier.height(16.dp))
+                FilledTonalButton(
+                    onClick = onBackupNow,
+                    shape = MaterialTheme.shapes.medium,
+                    colors =
+                        ButtonDefaults.filledTonalButtonColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            contentColor = MaterialTheme.colorScheme.onSurface,
+                        ),
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text(actionLabel) }
             }
         }
     }
 }
 
 @Composable
+private fun InfoCard(
+    title: String,
+    body: String,
+    actions: @Composable () -> Unit,
+) {
+    Surface(
+        shape = CardShape,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.height(4.dp))
+            Text(
+                body,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(8.dp))
+            actions()
+        }
+    }
+}
+
+@Composable
 private fun NotificationPermissionCard(
-    denied: Boolean,
     onRequestPermission: () -> Unit,
     onOpenAppSettings: () -> Unit,
 ) {
-    Card(shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth()) {
+    Surface(
+        shape = CardShape,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
         Column(Modifier.padding(16.dp)) {
             Text(
-                if (denied) {
-                    "Notifications are off. Backups can still run, but progress may be less visible."
-                } else {
-                    "Allow notifications to see backup progress."
-                },
-                style = MaterialTheme.typography.bodyMedium,
+                "Allow notifications to see backup progress",
+                style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "Backups still run without them, but progress stays in the app",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             Spacer(Modifier.height(8.dp))
-            Row {
-                OutlinedButton(onClick = onRequestPermission) { Text("Allow notifications") }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                OutlinedButton(
+                    onClick = onRequestPermission,
+                    shape = MaterialTheme.shapes.medium,
+                ) { Text("Allow") }
                 Spacer(Modifier.width(8.dp))
-                TextButton(onClick = onOpenAppSettings) { Text("Open app settings") }
+                TextButton(onClick = onOpenAppSettings) { Text("Open settings") }
             }
         }
     }
@@ -485,11 +518,11 @@ private fun NotificationPermissionCard(
 private fun SectionHeader(title: String) {
     Text(
         title,
-        style = MaterialTheme.typography.titleMedium,
-        color = MaterialTheme.colorScheme.onSurface,
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier =
             Modifier
-                .padding(top = 16.dp, bottom = 4.dp)
+                .padding(start = 4.dp, top = 18.dp, bottom = 2.dp)
                 .semantics { heading() },
     )
 }
@@ -504,27 +537,41 @@ private fun SettingsRow(
     labelMaxLines: Int = Int.MAX_VALUE,
     onCheckedChange: (Boolean) -> Unit,
 ) {
+    val labelColor =
+        MaterialTheme.colorScheme.onSurface.copy(alpha = if (enabled) 1f else 0.42f)
+    val descriptionColor =
+        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (enabled) 1f else 0.42f)
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier =
             Modifier
                 .fillMaxWidth()
-                .clip(MaterialTheme.shapes.large)
+                .clip(RowShape)
                 .background(MaterialTheme.colorScheme.surfaceContainerLow)
-                .toggleable(
+                .border(
+                    width = 1.dp,
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                    shape = RowShape,
+                ).toggleable(
                     value = checked,
                     onValueChange = onCheckedChange,
                     enabled = enabled,
                     role = if (switchStyle) Role.Switch else Role.Checkbox,
-                ).padding(horizontal = 16.dp, vertical = 12.dp),
+                ).padding(horizontal = 16.dp, vertical = 13.dp),
     ) {
         Column(Modifier.weight(1f)) {
-            Text(label, style = MaterialTheme.typography.bodyLarge, maxLines = labelMaxLines)
+            Text(
+                label,
+                style = MaterialTheme.typography.bodyLarge,
+                color = labelColor,
+                maxLines = labelMaxLines,
+            )
             if (description != null) {
+                Spacer(Modifier.height(2.dp))
                 Text(
                     description,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = descriptionColor,
                 )
             }
         }
@@ -554,18 +601,21 @@ private fun LazyListScope.mediaSection(
     advancedOpen: Boolean,
     onToggleAdvanced: () -> Unit,
 ) {
-    item { SectionHeader("Photos") }
+    item { SectionHeader("Library") }
     item {
         SettingsRow(
             label = "Skip duplicate media",
-            description = "Skips items with the same exact SHA-256 content and uploads only one copy.",
+            description = "Skip files with the same SHA-256 content",
             checked = dedupe,
             onCheckedChange = vm::setDedupe,
         )
     }
     item {
-        TextButton(onClick = onToggleAdvanced) {
-            Text(if (advancedOpen) "Hide advanced tools" else "Advanced tools")
+        TextButton(
+            onClick = onToggleAdvanced,
+            modifier = Modifier.padding(start = 4.dp),
+        ) {
+            Text(if (advancedOpen) "Hide advanced tools" else "Show advanced tools")
         }
     }
     if (!advancedOpen) return
@@ -573,22 +623,26 @@ private fun LazyListScope.mediaSection(
         SettingsRow(
             label = "Check Saved Messages",
             description =
-                "Compares automatic main-library uploads with existing Saved Messages media; " +
-                    "candidate files may be downloaded once to verify an exact match; " +
-                    "album copies remain independent.",
+                "Compare main-library uploads with existing Saved Messages media; " +
+                    "candidates may be downloaded once for an exact check",
             checked = remoteDedupe,
             enabled = dedupe,
             onCheckedChange = vm::setRemoteDedupe,
         )
     }
-    item { SectionHeader("Advanced maintenance") }
+    item { SectionHeader("Maintenance") }
     item { CleanupSection(vm) }
 }
 
 private fun LazyListScope.accountSection(onLogout: () -> Unit) {
     item { SectionHeader("Account") }
     item {
-        Card(shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth()) {
+        Surface(
+            shape = CardShape,
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.padding(16.dp),
@@ -597,21 +651,26 @@ private fun LazyListScope.accountSection(onLogout: () -> Unit) {
                     Icons.Filled.CheckCircle,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp),
                 )
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text("Telegram connected", style = MaterialTheme.typography.titleMedium)
+                    Spacer(Modifier.height(2.dp))
                     Text(
-                        "Media is sent directly to your Telegram Saved Messages.",
+                        "Media goes directly to your Saved Messages",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                TextButton(onClick = onLogout) {
+                TextButton(
+                    onClick = onLogout,
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                ) {
                     Icon(
                         Icons.AutoMirrored.Filled.Logout,
                         contentDescription = null,
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(18.dp),
                     )
                     Spacer(Modifier.width(4.dp))
                     Text("Log out")
@@ -630,39 +689,53 @@ private fun CleanupSection(vm: AppViewModel) {
     var scanError by remember { mutableStateOf<String?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
 
-    Text(
-        cleanupSummary(cleaning, health, scanError),
-        style = MaterialTheme.typography.bodySmall,
-        color = if (scanError == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
-        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-    )
-    Spacer(Modifier.height(4.dp))
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        if (scanning) {
-            AppLoadingIndicator(size = 24.dp)
-        } else {
-            TextButton(
-                enabled = !cleaning,
-                onClick = {
-                    scanning = true
-                    cleaning = false
-                    health = null
-                    scanError = null
-                    scope.launch {
-                        try {
-                            health = vm.scanGalleryHealth()
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (e: Exception) {
-                            scanError = e.message ?: "unknown error"
-                        } finally {
-                            scanning = false
-                        }
+    Surface(
+        shape = CardShape,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            Text(
+                cleanupSummary(cleaning, health, scanError),
+                style = MaterialTheme.typography.bodySmall,
+                color =
+                    if (scanError == null) {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    } else {
+                        MaterialTheme.colorScheme.error
+                    },
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+            Spacer(Modifier.height(4.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (scanning) {
+                    AppLoadingIndicator(size = 20.dp)
+                } else {
+                    TextButton(
+                        enabled = !cleaning,
+                        onClick = {
+                            scanning = true
+                            cleaning = false
+                            health = null
+                            scanError = null
+                            scope.launch {
+                                try {
+                                    health = vm.scanGalleryHealth()
+                                } catch (e: CancellationException) {
+                                    throw e
+                                } catch (e: Exception) {
+                                    scanError = e.message ?: "unknown error"
+                                } finally {
+                                    scanning = false
+                                }
+                            }
+                        },
+                    ) { Text("Scan now") }
+                    if (!cleaning && (health?.removableCount ?: 0) > 0) {
+                        TextButton(onClick = { confirmDelete = true }) { Text("Remove") }
                     }
-                },
-            ) { Text("Scan now") }
-            if (!cleaning && (health?.removableCount ?: 0) > 0) {
-                TextButton(onClick = { confirmDelete = true }) { Text("Remove") }
+                }
             }
         }
     }
@@ -695,10 +768,10 @@ private fun cleanupSummary(
     scanError: String?,
 ): String =
     when {
-        cleaning -> "Removing exact duplicates…"
+        cleaning -> "Removing exact duplicates"
         scanError != null -> "Scan failed: ${scanError.orEmpty()}"
-        health == null -> "Finds exact SHA-256 duplicate files and removes extras from Telegram."
-        health.removableCount == 0 -> "Gallery is clean: no exact SHA-256 duplicates found."
+        health == null -> "Find exact SHA-256 duplicates and remove the extras from Telegram"
+        health.removableCount == 0 -> "Gallery is clean: no exact SHA-256 duplicates found"
         else ->
             "Found ${counted(health.removableCount, "exact SHA-256 duplicate", "exact SHA-256 duplicates")} in " +
                 "${counted(health.duplicateGroups.size, "group", "groups")}. The oldest copy of each is kept."
@@ -711,6 +784,7 @@ private fun CleanupConfirmDialog(
     onDismiss: () -> Unit,
 ) = AlertDialog(
     onDismissRequest = onDismiss,
+    shape = MaterialTheme.shapes.extraLarge,
     title = { Text("Remove ${counted(removalCount, "item", "items")}?") },
     text = {
         Text(

@@ -8,23 +8,23 @@
     <!-- Themed-icon layer: the same archive mark in one tintable colour. -->
     <path
         android:fillColor="@android:color/transparent"
-        android:pathData="M42,26 L70,26 A8,8 0 0 1 78,34 L78,62 A8,8 0 0 1 70,70 L42,70 A8,8 0 0 1 34,62 L34,34 A8,8 0 0 1 42,26 Z"
+        android:pathData="M50,28 L64,28 A8,8 0 0 1 72,36 L72,54 A8,8 0 0 1 64,62 L50,62 A8,8 0 0 1 42,54 L42,36 A8,8 0 0 1 50,28 Z"
         android:strokeColor="#FFFFFF"
-        android:strokeWidth="5"
+        android:strokeWidth="4"
         android:strokeLineJoin="round"
-        android:strokeAlpha="0.55" />
+        android:strokeAlpha="0.45" />
     <path
         android:fillColor="@android:color/transparent"
-        android:pathData="M37,38 L67,38 A9,9 0 0 1 76,47 L76,73 A9,9 0 0 1 67,82 L37,82 A9,9 0 0 1 28,73 L28,47 A9,9 0 0 1 37,38 Z"
+        android:pathData="M43,40 L61,40 A9,9 0 0 1 70,49 L70,71 A9,9 0 0 1 61,80 L43,80 A9,9 0 0 1 34,71 L34,49 A9,9 0 0 1 43,40 Z"
         android:strokeColor="#FFFFFF"
-        android:strokeWidth="5"
+        android:strokeWidth="4"
         android:strokeLineJoin="round" />
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M40,50 m-3.5,0 a3.5,3.5 0 1,0 7,0 a3.5,3.5 0 1,0 -7,0" />
+        android:pathData="M45,53 m-3.5,0 a3.5,3.5 0 1,0 7,0 a3.5,3.5 0 1,0 -7,0" />
     <path
         android:fillColor="@android:color/transparent"
-        android:pathData="M33,74 L47,60 L56,68 L63,61 L72,70"
+        android:pathData="M39,74 L48,60 L54,66 L58,62.5 L64,70"
         android:strokeColor="#FFFFFF"
         android:strokeWidth="4"
         android:strokeLineCap="round"

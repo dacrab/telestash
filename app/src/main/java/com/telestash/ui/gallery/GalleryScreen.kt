@@ -2,6 +2,7 @@
 
 package com.telestash.ui.gallery
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -25,19 +27,21 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -51,12 +55,14 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -84,6 +90,10 @@ private const val SKELETON_CELLS = 24
 
 /** How close to the loaded end the grid gets before paging in more. */
 private const val SCROLL_PRELOAD_THRESHOLD = 12
+
+private val CellShape = RoundedCornerShape(12.dp)
+private val CardShape = RoundedCornerShape(18.dp)
+private val ControlShape = RoundedCornerShape(10.dp)
 
 /** The photo/video grid: filter tabs, month-separated rows, selection and the backup banner. */
 @OptIn(ExperimentalFoundationApi::class)
@@ -220,8 +230,8 @@ private fun GalleryBody(
 }
 
 /**
- * One consolidated backup status row above the timeline, Google Photos style:
- * active progress, "waiting for Wi-Fi/charger" pauses, or "N not backed up".
+ * One quiet backup status card above the timeline: active progress, a paused
+ * notice, or the prompt to enable backup.
  */
 @Composable
 private fun BackupStatusBanner(
@@ -246,10 +256,10 @@ private fun BackupStatusBanner(
     val count = gallery.newMediaCount
     if (!autoBackup) {
         BackupNotice(
-            icon = Icons.Filled.PhotoLibrary,
+            icon = Icons.Filled.CloudUpload,
             title = "Backup is off",
-            subtitle = "Turn on automatic backup to keep new photos safe.",
-            action = "Set up backup",
+            subtitle = "Keep new photos safe in your Telegram archive",
+            action = "Set up",
             onAction = { vm.selectTab(AppTab.SETTINGS) },
         )
         return
@@ -259,14 +269,14 @@ private fun BackupStatusBanner(
     if (waitReason != null) {
         BackupNotice(
             icon = Icons.Filled.CloudOff,
-            title = "Backup paused · $waitReason",
-            subtitle = "${itemCount(count)} waiting for the next eligible backup.",
+            title = "Backup paused",
+            subtitle = "$waitReason · ${itemCount(count)} waiting",
         )
     } else {
         BackupNotice(
             icon = Icons.Filled.CloudUpload,
             title = "${itemCount(count)} waiting to back up",
-            subtitle = "The next scheduled backup will handle them.",
+            subtitle = "The next scheduled backup will handle them",
         )
     }
 }
@@ -280,76 +290,100 @@ private fun BackupNotice(
     onAction: () -> Unit = {},
 ) {
     Surface(
-        color = MaterialTheme.colorScheme.primaryContainer,
-        shape = MaterialTheme.shapes.large,
+        shape = CardShape,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
         modifier =
             Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 4.dp)
+                .padding(horizontal = 16.dp, vertical = 6.dp)
                 .semantics { liveRegion = LiveRegionMode.Polite },
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
         ) {
-            Icon(
-                icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                modifier = Modifier.size(20.dp),
-            )
+            Box(
+                modifier =
+                    Modifier
+                        .size(36.dp)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh, ControlShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    icon,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(
                     title,
                     style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
                     subtitle,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             if (action != null) {
-                TextButton(onClick = onAction) { Text(action) }
+                TextButton(
+                    onClick = onAction,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                ) { Text(action, style = MaterialTheme.typography.labelLarge) }
             }
         }
     }
 }
 
-/** Slim "Uploading 4/12" row with an expressive wavy progress bar. */
+/** Slim upload card with an ember progress fill. */
 @Composable
 private fun UploadProgressRow(progress: UploadProgress?) {
     if (progress == null) return
     val done = progress.safeDone
     val total = progress.safeTotal
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp)
-            .semantics(mergeDescendants = true) {
-                contentDescription = "Uploading $done of $total"
-                liveRegion = LiveRegionMode.Polite
-            },
+    Surface(
+        shape = CardShape,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 6.dp)
+                .semantics(mergeDescendants = true) {
+                    contentDescription = "Uploading $done of $total"
+                    liveRegion = LiveRegionMode.Polite
+                },
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                "Uploading $done of $total",
-                style = MaterialTheme.typography.labelLarge,
-                modifier = Modifier.weight(1f),
-            )
-            Text(
-                progress.percentLabel,
-                style = MaterialTheme.typography.labelLarge,
+        Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "Uploading $done of $total",
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    progress.percentLabel,
+                    style = ArchiveMeta,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+            LinearProgressIndicator(
+                progress = { progress.fraction },
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .height(4.dp)
+                        .clip(RoundedCornerShape(2.dp)),
                 color = MaterialTheme.colorScheme.primary,
+                trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
             )
         }
-        Spacer(Modifier.height(4.dp))
-        LinearWavyProgressIndicator(
-            progress = { progress.fraction },
-            modifier = Modifier.fillMaxWidth(),
-        )
     }
 }
 
@@ -359,9 +393,8 @@ private fun PlaceholderCell() {
         Modifier
             .fillMaxSize()
             .aspectRatio(1f)
-            .padding(2.dp)
-            .clip(MaterialTheme.shapes.small)
-            .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+            .clip(CellShape)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
     )
 }
 
@@ -371,8 +404,10 @@ private fun SkeletonGrid(
     modifier: Modifier = Modifier,
 ) {
     LazyVerticalGrid(
-        columns = GridCells.Adaptive(minSize = 110.dp),
-        contentPadding = PaddingValues(2.dp),
+        columns = GridCells.Adaptive(minSize = 112.dp),
+        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
         modifier =
             modifier
                 .padding(padding)
@@ -382,14 +417,24 @@ private fun SkeletonGrid(
                 },
     ) {
         item(span = { GridItemSpan(maxLineSpan) }) {
-            Box(
-                Modifier
-                    .padding(horizontal = 12.dp, vertical = 12.dp)
-                    .widthIn(max = 140.dp)
-                    .height(24.dp)
-                    .clip(MaterialTheme.shapes.small)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHighest),
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(horizontal = 4.dp, vertical = 12.dp),
+            ) {
+                Box(
+                    Modifier
+                        .size(6.dp)
+                        .background(MaterialTheme.colorScheme.primary, CircleShape),
+                )
+                Spacer(Modifier.width(8.dp))
+                Box(
+                    Modifier
+                        .width(132.dp)
+                        .height(20.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                )
+            }
         }
         items(SKELETON_CELLS) { PlaceholderCell() }
     }
@@ -408,11 +453,17 @@ private fun GalleryStatePanel(
 ) {
     val (title, message) = galleryStateCopy(isError, inAlbum, mediaFilter)
     val icon = if (isError) Icons.Filled.CloudOff else Icons.Filled.PhotoLibrary
+    val iconContainer =
+        if (isError) {
+            MaterialTheme.colorScheme.errorContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerLow
+        }
     val iconTint =
         if (isError) {
             MaterialTheme.colorScheme.onErrorContainer
         } else {
-            MaterialTheme.colorScheme.onPrimaryContainer
+            MaterialTheme.colorScheme.onSurfaceVariant
         }
 
     Column(
@@ -426,16 +477,13 @@ private fun GalleryStatePanel(
         verticalArrangement = Arrangement.Center,
     ) {
         UploadProgressRow(uploadProgress)
-        MediaFilterRow(mediaFilter, vm::setMediaFilter)
-        Spacer(Modifier.height(20.dp))
+        if (!inAlbum) {
+            MediaFilterRow(mediaFilter, vm::setMediaFilter)
+        }
+        Spacer(Modifier.height(28.dp))
         IconTile(
-            modifier = Modifier.size(104.dp),
-            color =
-                if (isError) {
-                    MaterialTheme.colorScheme.errorContainer
-                } else {
-                    MaterialTheme.colorScheme.primaryContainer
-                },
+            modifier = Modifier.size(88.dp),
+            color = iconContainer,
         ) {
             Icon(
                 icon,
@@ -444,7 +492,7 @@ private fun GalleryStatePanel(
                 modifier = Modifier.size(28.dp),
             )
         }
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(20.dp))
         Text(
             title,
             style = MaterialTheme.typography.headlineSmall,
@@ -461,9 +509,18 @@ private fun GalleryStatePanel(
             textAlign = TextAlign.Center,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.widthIn(max = 320.dp),
         )
-        Spacer(Modifier.height(20.dp))
-        FilledTonalButton(onClick = onRetry) { Text(if (isError) "Retry" else "Refresh") }
+        Spacer(Modifier.height(24.dp))
+        FilledTonalButton(
+            onClick = onRetry,
+            shape = MaterialTheme.shapes.medium,
+            colors =
+                ButtonDefaults.filledTonalButtonColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                ),
+        ) { Text(if (isError) "Retry" else "Refresh") }
         if (!isError && !inAlbum && mediaFilter == MediaFilter.ALL) {
             TextButton(onClick = onOpenSettings) { Text("Set up backup") }
         }
@@ -494,7 +551,7 @@ private fun galleryStateCopy(
                     "No videos found" to "Try another filter or pull down to refresh."
                 MediaFilter.ALL ->
                     "Your media lives here" to
-                        "Back up your camera roll, or check back once media arrives. Pull down to refresh."
+                        "Back up your camera roll or pull down to refresh."
             }
     }
 
@@ -504,23 +561,23 @@ private fun SyncErrorBanner(
     onRetry: () -> Unit,
 ) {
     Surface(
+        shape = CardShape,
         color = MaterialTheme.colorScheme.errorContainer,
-        shape = MaterialTheme.shapes.large,
+        contentColor = MaterialTheme.colorScheme.onErrorContainer,
         modifier =
             Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 4.dp)
+                .padding(horizontal = 16.dp, vertical = 6.dp)
                 .semantics { liveRegion = LiveRegionMode.Polite },
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
         ) {
             Icon(
                 Icons.Filled.CloudOff,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onErrorContainer,
-                modifier = Modifier.size(20.dp),
+                modifier = Modifier.size(18.dp),
             )
             Spacer(Modifier.width(12.dp))
             Text(
@@ -530,7 +587,6 @@ private fun SyncErrorBanner(
                     "Showing saved items. Couldn't refresh your library."
                 },
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onErrorContainer,
                 modifier = Modifier.weight(1f),
             )
             TextButton(onClick = onRetry) { Text("Retry") }
@@ -538,7 +594,7 @@ private fun SyncErrorBanner(
     }
 }
 
-/** All / Photos / Videos filter, as a single-choice segmented control. */
+/** All / Photos / Videos filter: a quiet inset control with an ember active dot. */
 @Composable
 private fun MediaFilterRow(
     filter: MediaFilter,
@@ -550,20 +606,73 @@ private fun MediaFilterRow(
             MediaFilter.PHOTOS to "Photos",
             MediaFilter.VIDEOS to "Videos",
         )
-    Row(
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
         modifier =
             Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 4.dp),
+                .padding(horizontal = 16.dp, vertical = 6.dp),
     ) {
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-            options.forEachIndexed { index, (value, label) ->
-                SegmentedButton(
-                    selected = filter == value,
-                    onClick = { onSelect(value) },
-                    shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size),
-                    label = { Text(label) },
-                )
+        Row(
+            modifier =
+                Modifier
+                    .padding(4.dp)
+                    .selectableGroup(),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            options.forEach { (value, label) ->
+                val selected = filter == value
+                Surface(
+                    shape = ControlShape,
+                    color =
+                        if (selected) {
+                            MaterialTheme.colorScheme.surfaceContainerHighest
+                        } else {
+                            Color.Transparent
+                        },
+                    contentColor =
+                        if (selected) {
+                            MaterialTheme.colorScheme.onSurface
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                    modifier =
+                        Modifier
+                            .weight(1f)
+                            .heightIn(min = 40.dp)
+                            .selectable(
+                                selected = selected,
+                                onClick = { onSelect(value) },
+                                role = Role.RadioButton,
+                            ),
+                ) {
+                    Row(
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
+                    ) {
+                        if (selected) {
+                            Box(
+                                Modifier
+                                    .size(6.dp)
+                                    .background(MaterialTheme.colorScheme.primary, CircleShape),
+                            )
+                            Spacer(Modifier.width(6.dp))
+                        }
+                        Text(
+                            label,
+                            style =
+                                if (selected) {
+                                    MaterialTheme.typography.labelLarge
+                                } else {
+                                    MaterialTheme.typography.labelMedium
+                                },
+                            maxLines = 1,
+                        )
+                    }
+                }
             }
         }
     }
@@ -586,10 +695,12 @@ private fun MediaGrid(
     val haptic = LocalHapticFeedback.current
     Box(Modifier.fillMaxSize()) {
         LazyVerticalGrid(
-            columns = GridCells.Adaptive(minSize = 110.dp),
+            columns = GridCells.Adaptive(minSize = 112.dp),
             state = gridState,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
             // Bottom room so the last row clears the FAB and floating nav.
-            contentPadding = PaddingValues(start = 2.dp, end = 2.dp, top = 4.dp, bottom = 120.dp),
+            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 120.dp),
             modifier =
                 Modifier
                     .fillMaxSize()
@@ -645,7 +756,7 @@ private fun MediaGrid(
                             .fillMaxWidth()
                             .height(64.dp),
                         contentAlignment = Alignment.Center,
-                    ) { AppLoadingIndicator(size = 32.dp) }
+                    ) { AppLoadingIndicator(size = 28.dp) }
                 }
             } else if (photos.itemCount > 0 && !hasMore) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
@@ -656,7 +767,7 @@ private fun MediaGrid(
                         modifier =
                             Modifier
                                 .fillMaxWidth()
-                                .padding(vertical = 20.dp),
+                                .padding(vertical = 24.dp),
                         textAlign = TextAlign.Center,
                     )
                 }
@@ -665,26 +776,32 @@ private fun MediaGrid(
     }
 }
 
-/** Month stamp and a hairline rule — the archive page marker. */
+/** Month heading marked with the same ember safelight dot as the brand mark. */
 @Composable
 private fun MonthHeader(date: Int) {
     Row(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .padding(start = 12.dp, end = 12.dp, top = 16.dp, bottom = 8.dp),
+                .padding(start = 4.dp, end = 4.dp, top = 20.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        Box(
+            Modifier
+                .size(6.dp)
+                .background(MaterialTheme.colorScheme.primary, CircleShape),
+        )
+        Spacer(Modifier.width(8.dp))
         Text(
-            Format.monthCode(date),
-            style = ArchiveMeta,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            Format.monthYear(date),
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.semantics { heading() },
         )
         Spacer(Modifier.width(12.dp))
         HorizontalDivider(
             modifier = Modifier.weight(1f),
-            color = MaterialTheme.colorScheme.outlineVariant,
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f),
         )
     }
 }

@@ -103,6 +103,7 @@ fun DialogHost(
     if (dialogs.confirmLogout) {
         AlertDialog(
             onDismissRequest = { dialogs.confirmLogout = false },
+            shape = MaterialTheme.shapes.extraLarge,
             title = { Text("Log out?") },
             text = { Text("You'll need to sign in again with your phone number.") },
             confirmButton = {
@@ -136,6 +137,7 @@ private fun DeleteConfirmDialog(
     onDismiss: () -> Unit,
 ) = AlertDialog(
     onDismissRequest = onDismiss,
+    shape = MaterialTheme.shapes.extraLarge,
     iconContentColor = MaterialTheme.colorScheme.error,
     title = { Text(if (count == 1) "Delete this item?" else "Delete $count items?") },
     text = {

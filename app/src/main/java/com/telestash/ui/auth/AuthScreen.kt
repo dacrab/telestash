@@ -1,5 +1,7 @@
 package com.telestash.ui.auth
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -8,16 +10,18 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -74,28 +78,34 @@ fun AuthScreen(
                 .fillMaxSize()
                 .imePadding()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp, vertical = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+                .padding(horizontal = 24.dp, vertical = 16.dp),
     ) {
-        if (state !is AuthUi.Phone) {
-            Row(Modifier.fillMaxWidth()) {
-                IconButton(onClick = { vm.backToAuthStep() }) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+        Row(
+            modifier = Modifier.fillMaxWidth().height(48.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (state !is AuthUi.Phone) {
+                Surface(
+                    onClick = { vm.backToAuthStep() },
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
+                    modifier = Modifier.size(40.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Back",
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
                 }
+                Spacer(Modifier.weight(1f))
+            } else {
+                BrandHeader()
             }
-        } else {
-            Spacer(Modifier.height(48.dp))
         }
-
-        BrandHeader(modifier = Modifier.semantics { heading() })
-        Spacer(Modifier.height(4.dp))
-        Text(
-            "Your Saved Messages, as a photo library",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
-        Spacer(Modifier.height(32.dp))
+        Spacer(Modifier.height(24.dp))
 
         when (state) {
             is AuthUi.Phone -> PhoneStep(vm, busy, error, phone, onPhoneChanged = { phone = it })
@@ -109,6 +119,36 @@ fun AuthScreen(
 }
 
 @Composable
+private fun StepHeader(
+    title: String,
+    subtitle: String,
+) {
+    Text(
+        title,
+        style = MaterialTheme.typography.headlineSmall,
+        modifier = Modifier.semantics { heading() },
+    )
+    Spacer(Modifier.height(8.dp))
+    Text(
+        subtitle,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    Spacer(Modifier.height(24.dp))
+}
+
+@Composable
+private fun authFieldColors() =
+    OutlinedTextFieldDefaults.colors(
+        focusedBorderColor = MaterialTheme.colorScheme.primary,
+        unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+        disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        cursorColor = MaterialTheme.colorScheme.primary,
+    )
+
+@Composable
 private fun ErrorText(error: String?) {
     if (error != null) {
         Spacer(Modifier.height(8.dp))
@@ -116,7 +156,7 @@ private fun ErrorText(error: String?) {
             error,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.error,
-            textAlign = TextAlign.Center,
+            textAlign = TextAlign.Start,
             modifier =
                 Modifier
                     .fillMaxWidth()
@@ -133,11 +173,15 @@ private fun PhoneStep(
     phone: String,
     onPhoneChanged: (String) -> Unit,
 ) {
+    StepHeader(
+        title = "Connect your Telegram",
+        subtitle = "Sign in with your phone number to use Saved Messages as a private photo archive.",
+    )
     OutlinedTextField(
         value = phone,
         onValueChange = onPhoneChanged,
         label = { Text("Phone number") },
-        placeholder = { Text("+15551234567") },
+        placeholder = { Text("+1 555 123 4567") },
         isError = error != null,
         keyboardOptions =
             KeyboardOptions(
@@ -150,6 +194,9 @@ private fun PhoneStep(
             ),
         singleLine = true,
         enabled = !busy,
+        shape = MaterialTheme.shapes.medium,
+        colors = authFieldColors(),
+        textStyle = MaterialTheme.typography.bodyLarge,
         modifier = Modifier.fillMaxWidth(),
     )
     ErrorText(error)
@@ -158,16 +205,15 @@ private fun PhoneStep(
         onClick = { vm.submitPhone(phone) },
         enabled = phone.isSubmitable() && !busy,
         busy = busy,
-        busyText = "Sending…",
+        busyText = "Sending code",
         idleText = "Continue",
         modifier = Modifier.fillMaxWidth(),
     )
-    Spacer(Modifier.height(8.dp))
+    Spacer(Modifier.height(12.dp))
     Text(
         "A code arrives in your Telegram app or by SMS.",
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        textAlign = TextAlign.Center,
         modifier = Modifier.fillMaxWidth(),
     )
 }
@@ -197,25 +243,10 @@ private fun CodeStep(
         resendDeadline = null
     }
 
-    Surface(
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.primaryContainer,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-            Text(
-                "Code sent to ${if (phone.isBlank()) "your device" else phone}",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onPrimaryContainer,
-            )
-            Text(
-                hint,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onPrimaryContainer,
-            )
-        }
-    }
-    Spacer(Modifier.height(16.dp))
+    StepHeader(
+        title = "Enter your login code",
+        subtitle = if (phone.isBlank()) hint else "Sent to $phone\n$hint",
+    )
     OutlinedTextField(
         value = code,
         onValueChange = { new ->
@@ -231,6 +262,9 @@ private fun CodeStep(
         keyboardActions = KeyboardActions(onDone = { if (digits.isNotBlank() && !busy) vm.submitCode(digits) }),
         singleLine = true,
         enabled = !busy,
+        shape = MaterialTheme.shapes.medium,
+        colors = authFieldColors(),
+        textStyle = MaterialTheme.typography.bodyLarge,
         modifier = Modifier.fillMaxWidth(),
     )
     ErrorText(error)
@@ -239,7 +273,7 @@ private fun CodeStep(
         onClick = { vm.submitCode(digits) },
         enabled = digits.isNotBlank() && !busy,
         busy = busy,
-        busyText = "Checking…",
+        busyText = "Checking code",
         idleText = "Verify",
         modifier = Modifier.fillMaxWidth(),
     )
@@ -253,7 +287,7 @@ private fun CodeStep(
         modifier = Modifier.fillMaxWidth(),
     ) {
         Text(
-            if (resendIn > 0) "Resend code in ${resendIn}s" else "Didn't get it? Resend code",
+            if (resendIn > 0) "Resend code in ${resendIn}s" else "Resend code",
         )
     }
 }
@@ -266,20 +300,10 @@ private fun PasswordStep(
     error: String?,
 ) {
     var pw by remember { mutableStateOf("") }
-    if (hint.isNotBlank()) {
-        Surface(
-            shape = MaterialTheme.shapes.large,
-            color = MaterialTheme.colorScheme.surfaceVariant,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text(
-                hint,
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-            )
-        }
-        Spacer(Modifier.height(16.dp))
-    }
+    StepHeader(
+        title = "Enter your cloud password",
+        subtitle = if (hint.isNotBlank()) hint else "Your Telegram account is protected by two-step verification.",
+    )
     OutlinedTextField(
         value = pw,
         onValueChange = { pw = it },
@@ -294,6 +318,9 @@ private fun PasswordStep(
         keyboardActions = KeyboardActions(onDone = { if (pw.isNotBlank() && !busy) vm.submitPassword(pw) }),
         singleLine = true,
         enabled = !busy,
+        shape = MaterialTheme.shapes.medium,
+        colors = authFieldColors(),
+        textStyle = MaterialTheme.typography.bodyLarge,
         modifier = Modifier.fillMaxWidth(),
     )
     ErrorText(error)
@@ -302,7 +329,7 @@ private fun PasswordStep(
         onClick = { vm.submitPassword(pw) },
         enabled = pw.isNotBlank() && !busy,
         busy = busy,
-        busyText = "Unlocking…",
+        busyText = "Unlocking",
         idleText = "Unlock",
         modifier = Modifier.fillMaxWidth(),
     )
@@ -315,6 +342,10 @@ private fun RegistrationStep(
     error: String?,
 ) {
     var name by remember { mutableStateOf("") }
+    StepHeader(
+        title = "Create your Telegram account",
+        subtitle = "This phone number does not have an account yet. Add the name your contacts will see.",
+    )
     OutlinedTextField(
         value = name,
         onValueChange = { name = it },
@@ -322,6 +353,9 @@ private fun RegistrationStep(
         isError = error != null,
         singleLine = true,
         enabled = !busy,
+        shape = MaterialTheme.shapes.medium,
+        colors = authFieldColors(),
+        textStyle = MaterialTheme.typography.bodyLarge,
         modifier = Modifier.fillMaxWidth(),
     )
     ErrorText(error)
@@ -330,7 +364,7 @@ private fun RegistrationStep(
         onClick = { vm.submitRegistration(name) },
         enabled = name.isNotBlank() && !busy,
         busy = busy,
-        busyText = "Creating…",
+        busyText = "Creating account",
         idleText = "Create account",
         modifier = Modifier.fillMaxWidth(),
     )

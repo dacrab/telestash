@@ -196,7 +196,7 @@ fun StashImage(
                     contentScale = contentScale,
                 )
             } else {
-                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant))
+                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerHigh))
             }
         is Resolved.Failed ->
             PreviewErrorTile(onRetry = onRetry, contentDescription = errorDescription)
@@ -228,7 +228,7 @@ private fun PreviewErrorTile(
     Box(
         Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .then(retryModifier),
         contentAlignment = Alignment.Center,
     ) {

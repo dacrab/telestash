@@ -1,14 +1,20 @@
 package com.telestash.ui
 
-import androidx.compose.foundation.border
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -25,8 +31,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MediumFlexibleTopAppBar
-import androidx.compose.material3.ShortNavigationBar
-import androidx.compose.material3.ShortNavigationBarItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -37,15 +41,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.telestash.AppTab
 import com.telestash.GalleryUi
 
-private val NavPillShape = RoundedCornerShape(28.dp)
-
-/** Floating expressive navigation pill. */
+/** Floating neutral navigation dock with one accent-tinted active item. */
 @Composable
 fun BottomNav(
     selected: AppTab,
@@ -57,15 +60,22 @@ fun BottomNav(
                 .fillMaxWidth()
                 .navigationBarsPadding()
                 .padding(horizontal = 16.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center,
     ) {
         Surface(
-            shape = NavPillShape,
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            modifier = Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outlineVariant, NavPillShape),
+            shape = RoundedCornerShape(24.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+            modifier = Modifier.fillMaxWidth(),
         ) {
-            ShortNavigationBar(
-                containerColor = Color.Transparent,
-                windowInsets = WindowInsets(0, 0, 0, 0),
+            Row(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(6.dp)
+                        .selectableGroup(),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 NavItem(AppTab.PHOTOS, "Library", Icons.Filled.PhotoLibrary, selected, onSelect)
                 NavItem(AppTab.ALBUMS, "Albums", Icons.Filled.PhotoAlbum, selected, onSelect)
@@ -76,19 +86,59 @@ fun BottomNav(
 }
 
 @Composable
-private fun NavItem(
+private fun RowScope.NavItem(
     tab: AppTab,
     label: String,
     icon: ImageVector,
     selected: AppTab,
     onSelect: (AppTab) -> Unit,
 ) {
-    ShortNavigationBarItem(
-        selected = selected == tab,
-        onClick = { onSelect(tab) },
-        icon = { Icon(icon, contentDescription = null) },
-        label = { Text(label) },
-    )
+    val isSelected = selected == tab
+    val contentColor =
+        if (isSelected) {
+            MaterialTheme.colorScheme.onSurface
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        }
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color =
+            if (isSelected) {
+                MaterialTheme.colorScheme.surfaceContainerHighest
+            } else {
+                Color.Transparent
+            },
+        contentColor = contentColor,
+        modifier =
+            Modifier
+                .weight(1f)
+                .heightIn(min = 52.dp)
+                .selectable(
+                    selected = isSelected,
+                    onClick = { onSelect(tab) },
+                    role = Role.Tab,
+                ),
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = if (isSelected) MaterialTheme.colorScheme.primary else contentColor,
+                modifier = Modifier.size(22.dp),
+            )
+            Spacer(Modifier.height(3.dp))
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = contentColor,
+                maxLines = 1,
+            )
+        }
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -103,6 +153,11 @@ fun TopBars(
     onBack: () -> Unit,
     scrollBehavior: TopAppBarScrollBehavior,
 ) {
+    val barColors =
+        TopAppBarDefaults.topAppBarColors(
+            containerColor = MaterialTheme.colorScheme.background,
+            scrolledContainerColor = MaterialTheme.colorScheme.background,
+        )
     when {
         gallery.selected != null ->
             SelectionTopBar(
@@ -121,6 +176,7 @@ fun TopBars(
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back to library")
                     }
                 },
+                colors = barColors,
             )
 
         inAlbum ->
@@ -133,6 +189,7 @@ fun TopBars(
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back to albums")
                     }
                 },
+                colors = barColors,
                 scrollBehavior = scrollBehavior,
             )
 
@@ -142,6 +199,7 @@ fun TopBars(
                     Text("Albums", Modifier.semantics { heading() })
                 },
                 subtitle = { Text(albumSubtitle(gallery)) },
+                colors = barColors,
                 scrollBehavior = scrollBehavior,
             )
 
@@ -151,6 +209,7 @@ fun TopBars(
                     Text("Library", Modifier.semantics { heading() })
                 },
                 subtitle = { Text(librarySubtitle(gallery)) },
+                colors = barColors,
                 scrollBehavior = scrollBehavior,
             )
     }
@@ -158,9 +217,9 @@ fun TopBars(
 
 private fun librarySubtitle(gallery: GalleryUi): String =
     when {
-        gallery.syncing -> "Syncing"
-        gallery.syncError -> "Offline · saved items"
-        else -> "Saved Messages"
+        gallery.syncing -> "Syncing Saved Messages"
+        gallery.syncError -> "Offline · showing saved items"
+        else -> "Your private Telegram archive"
     }
 
 private fun albumSubtitle(gallery: GalleryUi): String {
@@ -192,7 +251,8 @@ private fun SelectionTopBar(
         },
         colors =
             TopAppBarDefaults.topAppBarColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                containerColor = MaterialTheme.colorScheme.background,
+                scrolledContainerColor = MaterialTheme.colorScheme.background,
             ),
     )
 }
@@ -213,9 +273,11 @@ fun SelectionToolbar(
         contentAlignment = Alignment.Center,
     ) {
         Surface(
-            shape = MaterialTheme.shapes.medium,
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            modifier = Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.medium),
+            shape = RoundedCornerShape(24.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+            modifier = Modifier.fillMaxWidth(),
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -223,11 +285,10 @@ fun SelectionToolbar(
             ) {
                 Text(
                     itemCount(count),
-                    style = MaterialTheme.typography.labelLarge,
+                    style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 8.dp),
+                    modifier = Modifier.padding(start = 8.dp).weight(1f),
                 )
-                Spacer(Modifier.width(8.dp))
                 IconButton(onClick = onAddToAlbum) {
                     Icon(Icons.Filled.PhotoAlbum, contentDescription = "Move to album")
                 }
@@ -235,7 +296,11 @@ fun SelectionToolbar(
                     Icon(Icons.Filled.Download, contentDescription = "Save to device")
                 }
                 IconButton(onClick = onDelete) {
-                    Icon(Icons.Filled.Delete, contentDescription = "Delete")
+                    Icon(
+                        Icons.Filled.Delete,
+                        contentDescription = "Delete",
+                        tint = MaterialTheme.colorScheme.error,
+                    )
                 }
             }
         }
