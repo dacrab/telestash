@@ -1,5 +1,7 @@
 # TeleStash
 
+**Download:** https://github.com/dacrab/telestash/releases/latest
+
 TeleStash turns your Telegram Saved Messages into a photo library that feels like Google Photos.
 
 Your camera roll backs up to your own Telegram account, and the app lays it out as a familiar timeline. Pick the folders you care about, let new shots upload in the background, and keep everything at full quality.
